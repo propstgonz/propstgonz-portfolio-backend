@@ -13,7 +13,7 @@ pipeline {
       steps {
         script {
           echo 'Stopping previous deployment if exists...'
-          sh 'docker-compose down || true'
+          sh 'docker compose down || true'
         }
       }
     }
@@ -32,8 +32,8 @@ pipeline {
           echo 'Verifying deployment...'
           sh '''
             sleep 5
-            docker-compose ps
-            docker-compose logs --tail=50
+            docker compose ps
+            docker compose logs --tail=50
           '''
         }
       }
