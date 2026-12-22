@@ -51,6 +51,10 @@ after(async () => {
 
 const totals = async () => [await content.countDocuments(), await projects.countDocuments(), await posts.countDocuments()];
 const noMarker = async () => assert.equal(await settings.findOne({ _id: 'migration' }), null);
+const nothingWritten = async () => {
+  assert.deepEqual(await totals(), [0, 0, 0]);
+  assert.equal(await settings.countDocuments(), 0); // no marker, no counter
+};
 
 test('normal run, and repeated without duplicating', async () => {
   const before = await blogposts.find().toArray();
@@ -94,7 +98,19 @@ test('cut halfway and repeated', async () => {
 test('a file listed in blogposts is missing: error and no marker', async () => {
   await rm(file('portfolio/bucket/posts/1488/pensar.md'));
   await assert.rejects(migrate(db, dirs), /1488\/pensar\.md/);
-  await noMarker();
+  await nothingWritten();
+});
+
+test('blogposts is empty: error and nothing written', async () => {
+  await blogposts.deleteMany({});
+  await assert.rejects(migrate(db, dirs), /blogposts.*empty/);
+  await nothingWritten();
+});
+
+test('a post listed in blogposts has no title: error and nothing written', async () => {
+  await write('portfolio/bucket/posts/1488/pensar.md', md(''));
+  await assert.rejects(migrate(db, dirs), /1488\/pensar\.md.*no title/);
+  await nothingWritten();
 });
 
 test('no posts folder, or a broken or missing counter: error and no marker', async () => {

@@ -17,6 +17,8 @@ const seed: Seed = JSON.parse(await readFile(new URL('../seed/content.json', imp
 export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: string }): Promise<void> {
   const { content, projects, posts, settings } = collections(db);
   const done = await settings.findOne({ _id: 'migration' });
+  // Read and checked before anything is written to Mongo
+  const found = done ? [] : await readPosts(db, dirs.portfolioDir);
 
   // Every start: picks up the clicks made on the old web between the two deploys
   const count = await readOldCounter(dirs.legacyDir, !done);
@@ -31,7 +33,7 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
     await projects.updateOne({ _id: slug }, { $setOnInsert: { order, draft: false, ...fields } }, { upsert: true });
   }
 
-  await importPosts(db, dirs.portfolioDir);
+  await importPosts(db, dirs.portfolioDir, found);
   for await (const post of posts.find()) await writeMarkdownCopy(dirs.portfolioDir, post);
 
   await settings.insertOne({ _id: 'migration', at: new Date() });
@@ -52,8 +54,9 @@ async function readOldCounter(legacyDir: string, required: boolean): Promise<num
   }
 }
 
-async function importPosts(db: Db, portfolioDir: string): Promise<void> {
-  const { posts, blogposts } = collections(db);
+// Writes nothing: whatever is wrong with the old blog stops the migration here
+async function readPosts(db: Db, portfolioDir: string) {
+  const { blogposts } = collections(db);
   const bucket = path.join(portfolioDir, 'bucket');
   const postsDir = path.join(bucket, 'posts');
   const entries = await readdir(postsDir, { recursive: true }).catch((err) => {
@@ -70,23 +73,21 @@ async function importPosts(db: Db, portfolioDir: string): Promise<void> {
       decodeURIComponent(new URL(url, 'http://bucket').pathname).slice(1),
     ),
   );
+  // Never empty in production: most likely DATABASE_URL points to the wrong database
+  if (!published.size) throw new Error(`The blogposts collection of "${db.databaseName}" is empty: check DATABASE_URL`);
   const missing = [...published].filter((file) => !files.includes(file));
   if (missing.length) throw new Error(`blogposts lists files that are not in ${bucket}: ${missing.join(', ')}`);
-  if (!published.size) console.warn('WARNING: blogposts is empty, every post will be a draft');
 
-  const { drafts, moves } = seed.posts;
-  for (const { from, to } of moves) await copyOnce(path.join(bucket, from), path.join(bucket, to));
-  const relink = (text: string) => moves.reduce((result, { from, to }) => result.replaceAll(from, to), text);
-
+  const found = [];
   const slugs = new Set<string>();
   for (const file of files) {
     // The BOM is dropped, as fetch() does in the web today
     const raw = (await readFile(path.join(bucket, file), 'utf8')).replace(/^\uFEFF/, '');
     const { data, body } = parseFrontmatter(raw);
-    const { title, pubDate, author, description, image } = data;
+    const { title } = data;
     if (!title) {
-      const warning = published.has(file) ? ' (WARNING: it is listed in blogposts)' : '';
-      console.log(`Skipped ${file}: no title in its frontmatter${warning}`);
+      if (published.has(file)) throw new Error(`${file} is listed in blogposts but has no title in its frontmatter`);
+      console.log(`Skipped ${file}: no title in its frontmatter`);
       continue;
     }
 
@@ -94,7 +95,20 @@ async function importPosts(db: Db, portfolioDir: string): Promise<void> {
     if (slugs.has(slug)) throw new Error(`Two posts are called "${slug}": rename one of the files`);
     slugs.add(slug);
 
-    const draft = !published.has(file) || drafts.includes(slug);
+    const draft = !published.has(file) || seed.posts.drafts.includes(slug);
+    found.push({ ...data, title, slug, body, draft });
+  }
+  return found;
+}
+
+async function importPosts(db: Db, portfolioDir: string, found: Awaited<ReturnType<typeof readPosts>>): Promise<void> {
+  const { posts } = collections(db);
+  const bucket = path.join(portfolioDir, 'bucket');
+  const { moves } = seed.posts;
+  for (const { from, to } of moves) await copyOnce(path.join(bucket, from), path.join(bucket, to));
+  const relink = (text: string) => moves.reduce((result, { from, to }) => result.replaceAll(from, to), text);
+
+  for (const { slug, title, pubDate, author, description, image, body, draft } of found) {
     await posts.updateOne(
       { _id: slug },
       {
