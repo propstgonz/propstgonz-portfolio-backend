@@ -1,0 +1,124 @@
+// Needs the local test Mongo. It drops and rebuilds the database in TEST_DATABASE_URL.
+import assert from 'node:assert/strict';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, beforeEach, test } from 'node:test';
+import { collections, createClient } from '../src/db.ts';
+import { migrate } from '../src/migrate.ts';
+import { parseFrontmatter } from '../src/posts.ts';
+
+const url = process.env.TEST_DATABASE_URL ?? 'mongodb://prueba:prueba@localhost:27018/portfolio_test?authSource=admin';
+const client = createClient(url);
+const db = client.db();
+assert.match(db.databaseName, /test/, 'the tests delete the database: its name must contain "test"');
+const { content, projects, posts, settings, blogposts } = collections(db);
+
+let root: string;
+let dirs: { portfolioDir: string; legacyDir: string };
+
+const file = (name: string) => path.join(root, name);
+async function write(name: string, text: string) {
+  await mkdir(path.dirname(file(name)), { recursive: true });
+  await writeFile(file(name), text);
+}
+const md = (title: string, extra = '') => `---\ntitle: '${title}'\npubDate: 2025-12-01\n${extra}---\ntexto\n`;
+
+beforeEach(async () => {
+  if (root) await rm(root, { recursive: true, force: true });
+  root = await mkdtemp(path.join(tmpdir(), 'portfolio-'));
+  dirs = { portfolioDir: file('portfolio'), legacyDir: file('legacy') };
+
+  const image = 'https://bucket.baronette.es/posts/1488/mmm.png';
+  await write('legacy/counter.json', '{"count":344}');
+  await write('portfolio/bucket/posts/1488/mmm.png', 'png');
+  await write('portfolio/bucket/posts/1488/pensar.md', `${md('Pensar', `image:\n  url: "${image}"\n`)}<img src="${image}">\n`);
+  await write('portfolio/bucket/posts/a/suelto.md', md('Suelto'));
+  await write('portfolio/bucket/posts/putos-bares/putos-bares.md', md('Bares'));
+  await write('portfolio/bucket/posts/plantilla.md', md(''));
+
+  await db.dropDatabase();
+  await blogposts.insertMany(
+    ['1488/pensar.md', 'putos-bares/putos-bares.md'].map((p) => ({ url: `https://bucket.baronette.es/posts/${p}` })),
+  );
+});
+
+after(async () => {
+  await db.dropDatabase();
+  await client.close();
+  await rm(root, { recursive: true, force: true });
+});
+
+const totals = async () => [await content.countDocuments(), await projects.countDocuments(), await posts.countDocuments()];
+const noMarker = async () => assert.equal(await settings.findOne({ _id: 'migration' }), null);
+
+test('normal run, and repeated without duplicating', async () => {
+  const before = await blogposts.find().toArray();
+  await migrate(db, dirs);
+  await migrate(db, dirs);
+  await settings.deleteOne({ _id: 'migration' }); // even the full run again
+  await migrate(db, dirs);
+
+  assert.deepEqual(await totals(), [8, 7, 3]);
+  const drafts = await posts.find({ draft: true }).map((p) => p._id).toArray();
+  assert.deepEqual(drafts.sort(), ['putos-bares', 'suelto']);
+
+  const moved = 'https://bucket.baronette.es/posts/Pensamientos-que-surgen/mmm.png';
+  const post = await posts.findOne({ _id: 'pensar' });
+  assert.equal(post?.image?.url, moved);
+  assert.ok(post?.body.includes(`src="${moved}"`));
+  await access(file('portfolio/bucket/posts/Pensamientos-que-surgen/mmm.png'));
+  await access(file('portfolio/bucket/posts/1488/mmm.png'));
+
+  const copy = parseFrontmatter(await readFile(file('portfolio/blog/pensar.md'), 'utf8'));
+  assert.equal(copy.data.title, 'Pensar');
+  assert.equal(copy.body, post?.body);
+
+  assert.equal((await settings.findOne({ _id: 'clicks' }))?.count, 344);
+  assert.deepEqual(await blogposts.find().toArray(), before);
+});
+
+test('cut halfway and repeated', async () => {
+  await write('portfolio/blog', 'a file where the folder goes'); // fails at the last step
+  await assert.rejects(migrate(db, dirs));
+  await noMarker();
+  assert.deepEqual(await totals(), [8, 7, 3]);
+  await content.updateOne({ _id: 'tags' }, { $set: { value: 'edited' } });
+
+  await rm(file('portfolio/blog'));
+  await migrate(db, dirs);
+  assert.deepEqual(await totals(), [8, 7, 3]);
+  assert.equal((await content.findOne({ _id: 'tags' }))?.value, 'edited'); // not overwritten
+});
+
+test('a file listed in blogposts is missing: error and no marker', async () => {
+  await rm(file('portfolio/bucket/posts/1488/pensar.md'));
+  await assert.rejects(migrate(db, dirs), /1488\/pensar\.md/);
+  await noMarker();
+});
+
+test('no posts folder, or a broken or missing counter: error and no marker', async () => {
+  await write('legacy/counter.json', '{"count":');
+  await assert.rejects(migrate(db, dirs), /counter/);
+  await rm(file('legacy/counter.json'));
+  await assert.rejects(migrate(db, dirs), /counter/);
+  await write('legacy/counter.json', '{"count":1}');
+  await rm(file('portfolio/bucket'), { recursive: true });
+  await assert.rejects(migrate(db, dirs), /posts folder/);
+  await noMarker();
+});
+
+test('after migrating: deleted projects stay deleted, the counter only goes up', async () => {
+  await migrate(db, dirs);
+  await projects.deleteOne({ _id: 'winpla' });
+  await write('legacy/counter.json', '{"count":350}');
+  await migrate(db, dirs);
+  assert.equal(await projects.findOne({ _id: 'winpla' }), null);
+  assert.equal((await settings.findOne({ _id: 'clicks' }))?.count, 350);
+
+  await write('legacy/counter.json', '{"count":2}');
+  await migrate(db, dirs);
+  await rm(file('legacy/counter.json'));
+  await migrate(db, dirs);
+  assert.equal((await settings.findOne({ _id: 'clicks' }))?.count, 350);
+});
