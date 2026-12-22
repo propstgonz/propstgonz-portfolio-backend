@@ -1,29 +1,14 @@
-# Stage 1: Build
-FROM node:20-alpine AS builder
-
+FROM node:24-alpine
 WORKDIR /app
+ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
-RUN npm install
+RUN npm ci --omit=dev
 
-COPY . .
+# Node runs the TypeScript directly: nothing to build
+COPY src ./src
+COPY seed ./seed
 
-RUN npx prisma generate
-RUN npm run build
-
-RUN npm prune --prod
-
-
-# Stage 2: Runtime
-FROM node:20-alpine AS runner
-
-WORKDIR /app
-
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/package-lock.json ./package-lock.json
-COPY --from=builder /app/dist ./dist
-
-EXPOSE 3000
-
-CMD ["node", "dist/index.js"]
+# uid 1000, the owner of the mounted folder on the server
+USER node
+CMD ["node", "src/index.ts"]

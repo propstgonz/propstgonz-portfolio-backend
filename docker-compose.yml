@@ -4,10 +4,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: propstgonz-backend:latest
     env_file:
       - .env
-    ports:
-      - '3742:3000'
+    environment:
+      PORT: 3000
+      PORTFOLIO_DIR: /portfolio
+      LEGACY_DIR: /legacy
+    volumes:
+      # create_host_path false: a missing folder is an error, not a new empty one
+      - type: bind
+        source: /home/propstgonz/portfolio
+        target: /portfolio
+        bind:
+          create_host_path: false
+      # Old click counter, only read
+      - type: bind
+        source: /media/raid/database/portfolio-counter
+        target: /legacy
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
     networks:
       - traefik-net
@@ -19,7 +36,12 @@ services:
     container_name: propstgonz-blogposts-bucket
     restart: unless-stopped
     volumes:
-      - /home/propstgonz/blog:/usr/share/nginx/html:ro
+      - type: bind
+        source: /home/propstgonz/portfolio/bucket
+        target: /usr/share/nginx/html
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - traefik-net
     labels:
@@ -32,5 +54,3 @@ services:
 networks:
   traefik-net:
     external: true
-
-
