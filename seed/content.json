@@ -1,0 +1,597 @@
+{
+  "content": {
+    "about": {
+      "name": "propstgonz",
+      "role": "IT student · Galicia",
+      "tagline": "~/about — probably overthinking something right now",
+      "bio": "I break things. I build things. Sometimes they work. Geeky, curious, and always building something probably broken.",
+      "philosophy": "Life is not about seeking comfort or certainty, but about embracing the chaos within and around us. True strength arises when we confront our deepest fears and contradictions, transforming them into fuel for growth.",
+      "typewriter": [
+        "I break things. I build things. Sometimes they work.",
+        "This site is more personal than professional, for some reason...",
+        "I use Arch, btw.",
+        "Warning: prolonged exposure may cause existential dread.",
+        "Error 404: motivation not found.",
+        "Not all who wander are lost, but you definitely are.",
+        "If you're reading this, you should probably be working.",
+        "You've reached the end of the internet. Please turn back.",
+        "Have you tried turning it off and back on again?",
+        "Life is a series of bugs and patches. Embrace the chaos.",
+        "Well, this is awkward. I have nothing else to say.",
+        "I lied. There is more to say, but it's probably not worth your time.",
+        "Why are you wasting your time reading this? Go outside. Seriously.",
+        "If you can read this, you're probably procrastinating. Good job.",
+        "This is a test. If this were a real message, you'd be in trouble.",
+        "I have no idea what I'm doing, but I'm doing it anyway.",
+        "I'm not lazy, I'm just conserving energy for more important things.",
+        "If you're looking for answers, you've come to the wrong place.",
+        "This is a placeholder message. Please ignore it.",
+        "I'm not sure what I'm doing, but I'm doing it with style.",
+        "I wanna be a pirate, but the life obligates me to be a IT dumbass, so I guess I'll settle for being a digital buccaneer.",
+        "Ok, you been warned. Go outside.",
+        "You win! I don't have anything else to say. Seriously. Congratulations! You wasted your time."
+      ]
+    },
+    "tags": [
+      {
+        "label": "IT student",
+        "color": "amber"
+      },
+      {
+        "label": "Galicia, ES",
+        "color": "cyan"
+      }
+    ],
+    "socials": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/propstgonz",
+        "icon": "/icons/svg/github.svg",
+        "external": true
+      },
+      {
+        "label": "Discord",
+        "href": "https://discord.com/users/1000141861333258393",
+        "icon": "/icons/svg/discord.svg",
+        "external": true
+      },
+      {
+        "label": "Instagram",
+        "href": "https://www.instagram.com/propstgonz/",
+        "icon": "/icons/svg/instagram.svg",
+        "external": true
+      },
+      {
+        "label": "propstgonz@baronette.es",
+        "href": "mailto:propstgonz@baronette.es",
+        "icon": "/icons/svg/email.svg",
+        "external": false
+      }
+    ],
+    "rigs": [
+      {
+        "id": "main-pc",
+        "name": "Propstgonz@B650",
+        "os": "Windows 11 Pro",
+        "role": "Daily driver / Gaming",
+        "color": "#3B82F6",
+        "specs": [
+          {
+            "label": "Host",
+            "value": "Gigabyte B650 EAGLE"
+          },
+          {
+            "label": "CPU",
+            "value": "AMD Ryzen 5 7600X @ 4.69GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "AMD Radeon RX 7700 XT"
+          },
+          {
+            "label": "RAM",
+            "value": "32 GB DDR5 6000 MT/s"
+          },
+          {
+            "label": "Disk",
+            "value": "1 TB NVMe SSD + 1 TB SSD + 2 TB HDD"
+          },
+          {
+            "label": "Kernel",
+            "value": "10.0.26200.0"
+          },
+          {
+            "label": "Packages",
+            "value": "16 (choco)"
+          },
+          {
+            "label": "Shell",
+            "value": "PowerShell 5.1.26100.8875"
+          },
+          {
+            "label": "Terminal",
+            "value": "Windows Terminal"
+          },
+          {
+            "label": "Resolution",
+            "value": "1920×1080 + 1920×1080 + 2560×1440"
+          }
+        ]
+      },
+      {
+        "id": "laptop",
+        "name": "propstgonz@E5470",
+        "os": "Arch Linux",
+        "role": "Portable workstation",
+        "color": "#38BDF8",
+        "specs": [
+          {
+            "label": "Model",
+            "value": "Dell Latitude E5470"
+          },
+          {
+            "label": "CPU",
+            "value": "Intel Core i5-6300U @ 3.00GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "Intel HD Graphics 520 @ 1.00GHz"
+          },
+          {
+            "label": "RAM",
+            "value": "8 GB DDR4"
+          },
+          {
+            "label": "Disk",
+            "value": "250 GB SSD"
+          },
+          {
+            "label": "Kernel",
+            "value": "7.1.5-arch1-2"
+          },
+          {
+            "label": "Packages",
+            "value": "8 (flatpak), 830 (pacman)"
+          },
+          {
+            "label": "Desktop",
+            "value": "GNOME 50.3 — Mutter (Wayland)"
+          },
+          {
+            "label": "Shell",
+            "value": "bash 5.3.15"
+          },
+          {
+            "label": "Terminal",
+            "value": "GNOME Console 50.0"
+          },
+          {
+            "label": "Resolution",
+            "value": "1366×768"
+          },
+          {
+            "label": "Local IP",
+            "value": "192.168.1.xxx/24 (wlp1s0)"
+          }
+        ]
+      },
+      {
+        "id": "server",
+        "name": "propstgonz@propstgserver",
+        "os": "Ubuntu 26.04 Server LTS (Resolute Raccoon)",
+        "role": "Homelab / Self-hosting",
+        "color": "#E95420",
+        "specs": [
+          {
+            "label": "Host",
+            "value": "JINGSHA X79SE PLUS"
+          },
+          {
+            "label": "CPU",
+            "value": "Intel Xeon E5-2660 v2 (10C/20T) @ 3.00GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "NVIDIA GeForce GTX 750"
+          },
+          {
+            "label": "RAM",
+            "value": "32 GB DDR3 ECC"
+          },
+          {
+            "label": "Storage",
+            "value": "58 GB (/) · 125 GB (/home) · 931 GB RAID (/media/raid, btrfs) · 245 GB (/var)"
+          },
+          {
+            "label": "Kernel",
+            "value": "7.0.0-29-generic"
+          },
+          {
+            "label": "Packages",
+            "value": "1412 (dpkg), 3 (snap)"
+          },
+          {
+            "label": "Shell",
+            "value": "bash 5.3.9"
+          },
+          {
+            "label": "Terminal",
+            "value": "/dev/pts/1"
+          },
+          {
+            "label": "Stack",
+            "value": "Docker · Traefik · Jenkins · Vaultwarden · Grafana · Prometheus · Mailserver · Game servers · Discord utils · VPN · +More stuff"
+          },
+          {
+            "label": "Local IP",
+            "value": "192.168.1.xxx/24 (enp6s0)"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "GNU/Linux bash",
+        "icon": "/icons/stack/Tux-logo.png"
+      },
+      {
+        "name": "Debian / Ubuntu / Arch",
+        "icon": "/icons/stack/servers.svg"
+      },
+      {
+        "name": "Windows Server",
+        "icon": "/icons/stack/windows-server-icon.png"
+      },
+      {
+        "name": "PowerShell",
+        "icon": "/icons/stack/powershell.png"
+      },
+      {
+        "name": "Hardware diagnostics",
+        "icon": "/icons/stack/hardware.svg"
+      },
+      {
+        "name": "Cisco IOS",
+        "icon": "/icons/stack/cisco.svg",
+        "href": "https://www.cisco.com/c/en/us/products/ios-nx-os-software/index.html"
+      },
+      {
+        "name": "DNS records",
+        "icon": "/icons/stack/dns-icon.png"
+      },
+      {
+        "name": "Nginx",
+        "icon": "/icons/stack/nginx-icon.png",
+        "href": "https://nginx.org"
+      },
+      {
+        "name": "Apache",
+        "icon": "/icons/stack/apache-logo.png"
+      },
+      {
+        "name": "Postfix & Dovecot",
+        "icon": "/icons/stack/postfix.png"
+      },
+      {
+        "name": "FileZilla",
+        "icon": "/icons/stack/FileZilla-icon.png"
+      },
+      {
+        "name": "DBeaver",
+        "icon": "/icons/stack/dbeaver.svg",
+        "href": "https://dbeaver.io"
+      },
+      {
+        "name": "Docker",
+        "icon": "/icons/stack/docker-logo.png",
+        "href": "https://docker.com"
+      },
+      {
+        "name": "Podman",
+        "icon": "/icons/stack/podman.svg",
+        "href": "https://podman.io"
+      },
+      {
+        "name": "Jenkins",
+        "icon": "/icons/stack/jenkins.svg",
+        "href": "https://www.jenkins.io"
+      },
+      {
+        "name": "Grafana",
+        "icon": "/icons/stack/grafana.svg",
+        "href": "https://grafana.com"
+      },
+      {
+        "name": "Prometheus",
+        "icon": "/icons/stack/prometheus.svg",
+        "href": "https://prometheus.io"
+      },
+      {
+        "name": "Git",
+        "icon": "/icons/stack/git-icon.png",
+        "href": "https://git-scm.com"
+      },
+      {
+        "name": "Web Development",
+        "icon": "/icons/stack/webdev.svg"
+      },
+      {
+        "name": "Astro",
+        "icon": "/icons/stack/astro-icon.png",
+        "href": "https://astro.build"
+      },
+      {
+        "name": "Claude Code",
+        "icon": "/icons/stack/claude.svg",
+        "href": "https://claude.com/claude-code"
+      }
+    ],
+    "faq": [
+      {
+        "q": "What is this site about?",
+        "a": "This is my personal corner of the internet where I share updates, projects, and thoughts. The original idea was <a href=\"https://baronette.es\" target=\"_blank\" rel=\"noopener noreferrer\">baronette.es</a>, but I decided to make it more personal and more focused on my own (I'm a bit of a narcissist)."
+      },
+      {
+        "q": "Beyond all roles and memories, who am I at my core?",
+        "a": "Hey, look buddy, I'm a technician, that means I solve problems. Not problems like \"What is beauty\", because that would fall within the purview of your conundrum of philosophy. I solve practical problems, like \"My printer isn't working\" or \"My [insert relative] helped me build my computer, and it doesn't turn on\"."
+      },
+      {
+        "q": "Can I contact you?",
+        "a": "Absolutely! You can reach me via GitHub, Discord, or email. Check the socials and contact form on the homepage."
+      },
+      {
+        "q": "Can I add you on Steam or Xbox?",
+        "a": "No, fuck off weirdo."
+      },
+      {
+        "q": "What are your upcoming projects?",
+        "a": "I don't know yet, but I'll probably keep leaning into back-end and self-hosting stuff, so expect more of that."
+      },
+      {
+        "q": "Do you accept contributions?",
+        "a": "Perhaps, ask me before"
+      },
+      {
+        "q": "Will you update this site again?",
+        "a": "I already rebuilt it once because the old version became impossible to maintain, and probably will do it again in the future."
+      },
+      {
+        "q": "Why the nerdy look?",
+        "a": "Glory to the CPC!"
+      },
+      {
+        "q": "Do you know what my IP is?",
+        "a": "Yeah, your ip is <span id=\"client-ip\">loading…</span>. If you don't believe me, check it in <a href=\"https://whatismyipaddress.com/\" target=\"_blank\" rel=\"noopener noreferrer\">whatismyipaddress.com</a>, so maybe later I will swat you, be careful with that.",
+        "hidden": true
+      }
+    ],
+    "links": [
+      {
+        "name": "my stuff",
+        "items": [
+          {
+            "label": "GitHub",
+            "href": "https://github.com/propstgonz",
+            "description": "All my repos and projects."
+          },
+          {
+            "label": "baronette.es",
+            "href": "https://baronette.es",
+            "description": "My first ever page. Still up, out of nostalgia."
+          },
+          {
+            "label": "localhost",
+            "href": "http://localhost",
+            "description": "My first website ;D."
+          }
+        ]
+      },
+      {
+        "name": "Other stuff I like",
+        "items": [
+          {
+            "label": "Gran Maris",
+            "href": "https://discord.gg/Q7zdDHNGGK",
+            "description": "Random Discord server where got friends there 24/7."
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "date": "2026-08-08",
+        "message": "Finally I fixed and reworked this shitty website, lmao"
+      },
+      {
+        "date": "2025-12-28",
+        "message": "I cannot believe how fast time passes..."
+      },
+      {
+        "date": "2025-11-27",
+        "message": "Jenkins auto-rebuild deployed (or so I thought)."
+      },
+      {
+        "date": "2025-11-24",
+        "message": "Added contact form and started the hub page."
+      },
+      {
+        "date": "2025-11-04",
+        "message": "5:49 AM, cannot sleep, creative cunt time!"
+      },
+      {
+        "date": "2025-10-21",
+        "message": "Maybe someday I will update this again. Sure not today."
+      },
+      {
+        "date": "2025-09-08",
+        "message": "I forgot about updating the page, lol."
+      },
+      {
+        "date": "2025-08-03",
+        "message": "Website successfully migrated to Astro."
+      },
+      {
+        "date": "2025-07-28",
+        "message": "Started preparing the migration to Astro."
+      },
+      {
+        "date": "2025-07-16",
+        "message": "Went back to Ubuntu for compatibility with government programs."
+      },
+      {
+        "date": "2025-07-02",
+        "message": "Fixed my mailserver."
+      },
+      {
+        "date": "2025-06-10",
+        "message": "Moved to Arch by the way."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "playlist2mp3",
+      "name": "Playlist2MP3",
+      "tagline": "Keeps folders of MP3s in sync with your Spotify playlists, running quietly in the background.",
+      "description": "Playlists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore. Playlist2MP3 checks your public Spotify playlists on a schedule, downloads the songs that are missing and, if you want, removes the ones you took out. You list your playlists in one config file, start it with a single Docker command, and it takes care of the rest.",
+      "highlights": [
+        "It aims for the same version you hear on Spotify, rejecting live takes, covers, remixes, karaoke and sped-up edits.",
+        "Mirror mode keeps an exact copy; incremental mode only adds songs, and it only ever deletes files it downloaded itself.",
+        "Candidates are searched on YouTube Music with yt-dlp, then scored on title, artist and duration before ffmpeg converts the audio to MP3."
+      ],
+      "stack": [
+        "TypeScript",
+        "Node.js",
+        "Docker",
+        "yt-dlp",
+        "ffmpeg",
+        "GitHub Actions"
+      ],
+      "repo": "https://github.com/propstgonz/Playlist2MP3"
+    },
+    {
+      "slug": "winpla",
+      "name": "WinPla",
+      "tagline": "Puts your apps' windows on the monitor you choose every time you sign in to Windows.",
+      "description": "You tell WinPla which programs go on which monitor and how (maximized, normal size or an exact position). When you sign in, it watches for those windows for a few minutes, puts them where you said, and closes itself, so nothing stays running in the background.",
+      "highlights": [
+        "Set it once in a small window, with one rule per program, and your layout is back after every sign-in.",
+        "It keeps nudging a window until it stays put, because many programs restore their own old position right after opening.",
+        "It runs as a PowerShell 7 script that compiles its own C# on start, because Windows 11 Smart App Control can block a home-built .exe."
+      ],
+      "stack": [
+        "C#",
+        "PowerShell 7",
+        "WPF",
+        "Win32 API",
+        "Batch"
+      ],
+      "repo": "https://github.com/propstgonz/winpla-manager"
+    },
+    {
+      "slug": "propstgonz-baronette-es",
+      "name": "propstgonz.baronette.es",
+      "tagline": "This very website: my portfolio, with a live counter, a blog and a contact form.",
+      "description": "The site you're on right now, built from scratch instead of from a template. It is two projects working together: the website itself, and a small separate service that supplies the blog posts. Yes, I've broken it in production a few times, and the docs in the repo list the bugs and how I fixed them.",
+      "highlights": [
+        "The click counter on the homepage is one number shared by everyone, and it ticks up live on all open tabs.",
+        "Visitor stats are opt-in only: nothing is counted unless you accept, and a summary reaches me as a weekly email.",
+        "Blog posts are plain Markdown text turned into a page by a renderer I wrote myself that strips out anything unsafe."
+      ],
+      "stack": [
+        "Astro",
+        "Tailwind CSS",
+        "Node.js",
+        "Express",
+        "MongoDB",
+        "Docker"
+      ],
+      "repo": "https://github.com/propstgonz/propstgonz-portfolio",
+      "extraRepo": "https://github.com/propstgonz/propstgonz-portfolio-backend",
+      "live": "https://propstgonz.baronette.es"
+    },
+    {
+      "slug": "perezpladur-com",
+      "name": "perezpladur.com",
+      "tagline": "Website for a family drywall, plaster and renovation company in Barcelona",
+      "description": "Website for Pérez Pladur y Yeso, a family business that does home and shop renovations, drywall and plastering around Barcelona. It's a single-page site that lists the services, explains how a job works and lets people ask for a free quote. It runs in Spanish, Catalan and English.",
+      "highlights": [
+        "Visitors can request a quote by contact form, phone call or WhatsApp straight from the page.",
+        "Everything is in Spanish, Catalan and English, with the language switch in the header.",
+        "Built with Astro: self-hosted font, mobile-friendly layout, per-language meta tags and a spam-trap field on the form."
+      ],
+      "stack": [
+        "Astro",
+        "JavaScript",
+        "CSS"
+      ],
+      "live": "https://perezpladur.com/"
+    },
+    {
+      "slug": "munozengineer-com",
+      "name": "munozengineer.com",
+      "tagline": "Personal portfolio site for a mechanical engineer based in Spain.",
+      "description": "One-page website for a mechanical engineer based in Spain. It explains what he does (structural design, thermal systems, precision manufacturing), lists his tools and skills, and lets visitors contact him by email, LinkedIn or a message form. The projects section is still marked as coming soon.",
+      "highlights": [
+        "Gives recruiters and clients one link with his profile, software skills and contact options, open to jobs and consulting.",
+        "The contact form accepts up to 5 attachments (10 MB total) and sends them to a separate API at api.munozengineer.com.",
+        "Built with Astro: the profile photo is converted to WebP on the fly by Astro’s image endpoint, and link-preview (Open Graph/Twitter) tags are set up."
+      ],
+      "stack": [
+        "Astro",
+        "CSS",
+        "WebP"
+      ],
+      "live": "https://munozengineer.com/"
+    },
+    {
+      "slug": "fast-dockerized-mailserver",
+      "name": "fast-dockerized-mailserver",
+      "tagline": "A step-by-step setup for running your own email server instead of renting one.",
+      "description": "Most people let Gmail or Outlook handle their email. This repo is a ready-made Docker Compose setup plus a written guide for hosting your own mail on a server you control, using the existing docker-mailserver image. I didn't write a mail server, I wrote down how to deploy one without the usual headaches.",
+      "highlights": [
+        "Your mail lives on your own server and domain, not on a big provider's platform.",
+        "The guide walks through the DNS records mail needs (MX, A, SPF, DKIM, DMARC) so other servers trust your messages.",
+        "One docker-compose.yml opens SMTP (25, 587) and IMAP (143, 993) with your own TLS certificates, spam filtering, ClamAV antivirus and Fail2ban enabled."
+      ],
+      "stack": [
+        "Docker Compose",
+        "docker-mailserver",
+        "Postfix",
+        "Dovecot",
+        "OpenDKIM",
+        "SpamAssassin"
+      ],
+      "repo": "https://github.com/propstgonz/fast-dockerized-mailserver"
+    },
+    {
+      "slug": "dockerized-wake-on-lan-service",
+      "name": "dockerized-wake-on-lan-service",
+      "tagline": "A tiny watchdog that switches a computer back on if it ever goes offline.",
+      "description": "Wake-on-LAN is a feature that lets a computer be switched on remotely by sending it a special 'magic packet' over the network. This service keeps checking whether a chosen machine, like a home server, is reachable, and sends that packet whenever it isn't. So the machine comes back by itself after a power cut or someone shutting it down, as long as it supports Wake-on-LAN.",
+      "highlights": [
+        "Set it up once and a home server or NAS can power itself back on without you touching it.",
+        "Checks with a plain ping every 30 seconds by default, and the interval is a single setting.",
+        "Runs in Docker (Python 3.11 plus etherwake) on the host network; target IP, MAC and interface are env vars."
+      ],
+      "stack": [
+        "Python",
+        "Docker",
+        "Docker Compose",
+        "etherwake"
+      ],
+      "repo": "https://github.com/propstgonz/dockerized-wake-on-lan-service"
+    }
+  ],
+  "posts": {
+    "drafts": [
+      "putos-bares"
+    ],
+    "moves": [
+      {
+        "from": "posts/1488/mmm.png",
+        "to": "posts/Pensamientos-que-surgen/mmm.png"
+      }
+    ]
+  }
+}
