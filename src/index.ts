@@ -1,4 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
+import { mkdtemp, rmdir } from 'node:fs/promises';
+import path from 'node:path';
 import express, { type ErrorRequestHandler } from 'express';
 import { adminRouter } from './admin.ts';
 import { login, requireSession } from './auth.ts';
@@ -23,6 +25,21 @@ if (!API_KEY || !DATABASE_URL) {
   const missing = Object.entries({ API_KEY, DATABASE_URL }).filter(([, value]) => !value);
   console.error(`Missing environment variable: ${missing.map(([name]) => name).join(', ')}`);
   process.exit(1);
+}
+
+// A folder with the wrong owner stops the deploy, with the fix in the log.
+// Each one with the folder of the server that docker-compose.yml mounts on it
+for (const [dir, onServer] of [
+  [PORTFOLIO_DIR, '/home/propstgonz/portfolio'],
+  [MESSAGES_DIR, '/media/raid/database/portfolio-messages'],
+]) {
+  try {
+    await rmdir(await mkdtemp(path.join(dir, '.write-test-')));
+  } catch (err) {
+    const { code } = err as NodeJS.ErrnoException;
+    console.error(`Startup failed: cannot write in ${dir} (${code}). On the server: sudo chown -R 1000:1000 ${onServer}`);
+    process.exit(1);
+  }
 }
 
 const client = createClient(DATABASE_URL);
