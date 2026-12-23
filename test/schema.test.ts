@@ -43,3 +43,15 @@ test('what is rejected says which field of which item', () => {
   assert.throws(() => validateItem('posts', { slug: '../x', title: 't', body: 'b' }), /«Identificador en la URL»/);
   assert.throws(() => validateItem('posts', { slug: 'x', title: 't', body: 'b', pubDate: '2026-02-30' }), /AAAA-MM-DD/);
 });
+
+test('a rig id works in a URL and is not repeated', () => {
+  const rig = { id: 'main-pc', name: 'n', os: 'o', role: 'r', color: '#000000', specs: [{ label: 'l', value: 'v' }] };
+  for (const id of ['a/b', 'c#', '.', '..', 'a b']) {
+    assert.throws(() => validateSection('rigs', [{ ...rig, id }]), {
+      message: 'Rigs, elemento 1, campo «Identificador»: solo letras, números, - y _',
+    });
+  }
+  assert.throws(() => validateSection('rigs', [rig, { ...rig, id: 'nas' }, rig]), {
+    message: 'Rigs, elemento 3, campo «Identificador»: ya lo usa otro elemento de la lista',
+  });
+});

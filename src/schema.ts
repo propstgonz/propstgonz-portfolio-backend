@@ -167,7 +167,8 @@ function check(f: Field, value: unknown, where: string[]): unknown {
     fail(where, 'tiene que ser una fecha AAAA-MM-DD');
   }
   if (f.type === 'select' && !f.options!.includes(value)) fail(where, `tiene que ser una de: ${f.options!.join(', ')}`);
-  if (f.name === 'slug' && !SLUG.test(value)) fail(where, 'solo letras, números, - y _');
+  // Both end up in a URL: /rigs/<id>
+  if ((f.name === 'slug' || f.name === 'id') && !SLUG.test(value)) fail(where, 'solo letras, números, - y _');
   return value;
 }
 
@@ -198,5 +199,12 @@ export function validateSection(name: string, value: unknown): unknown {
   if (kind === 'object') return checkObject(fields, value, [label]);
   if (!Array.isArray(value)) fail([label], 'tiene que ser una lista');
   if (value.length > MAX_ITEMS) fail([label], `no puede tener más de ${MAX_ITEMS} elementos`);
-  return value.map((item, i) => checkObject(fields, item, [label, `elemento ${i + 1}`]));
+  const items = value.map((item, i) => checkObject(fields, item, [label, `elemento ${i + 1}`]));
+  // Only rigs have an id: a repeated one would leave a page unreachable
+  items.forEach(({ id }, i) => {
+    if (id && items.findIndex((item) => item.id === id) < i) {
+      fail([label, `elemento ${i + 1}`, 'campo «Identificador»'], 'ya lo usa otro elemento de la lista');
+    }
+  });
+  return items;
 }
