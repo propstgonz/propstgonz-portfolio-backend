@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readdir, rm, utimes, writeFile } from 'node:fs/promises';
-import { createServer, type AddressInfo, type Socket } from 'node:net';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -128,9 +128,10 @@ test('upload in chunks, download it whole or by range, delete it', async () => {
   const wrong = await put(id, uploadToken, 0, data.subarray(0, 10));
   assert.deepEqual([wrong.status, wrong.body.received], [409, 4 * MB]);
   assert.equal((await put(id, uploadToken, 4 * MB, data.subarray(0, 4 * MB + 1))).status, 400); // over 4 MB
-  // The same chunk twice at once: one goes in, the other one does not
+  // The same chunk twice at once: one goes in, the other one does not (busy, or already there)
   const twice = await Promise.all([1, 2].map(() => put(id, uploadToken, 4 * MB, data.subarray(4 * MB, 8 * MB))));
-  assert.deepEqual(twice.map((r) => r.status).sort(), [200, 409]);
+  const [ok, no] = twice.map((r) => r.status).sort();
+  assert.ok(ok === 200 && (no === 409 || no === 429), `${ok} ${no}`);
   assert.equal((await put(id, uploadToken, 8 * MB, data.subarray(0, 2 * MB))).status, 400); // more than declared
   assert.ok(!mails.some((m) => m.includes('informe'))); // no notice until it is whole
   assert.deepEqual((await put(id, uploadToken, 8 * MB, data.subarray(8 * MB))).body, { received: data.length, done: true });
@@ -148,6 +149,33 @@ test('upload in chunks, download it whole or by range, delete it', async () => {
   assert.equal((await call('DELETE', `/admin/messages/${id}`, { headers: session })).status, 200);
   assert.deepEqual(await readdir(dir), []);
   assert.equal((await list()).used, 0);
+});
+
+// A PUT that sends its headers and three bytes, and then nothing
+async function stalled(id: string, token: string) {
+  const socket = connect(server.port, 'localhost');
+  await once(socket, 'connect');
+  let answer = '';
+  socket.on('data', (chunk) => (answer += chunk));
+  socket.write(`PUT /contact/${id}/file HTTP/1.1\r\nHost: x\r\nx-api-key: key\r\nx-upload-token: ${token}\r\n`);
+  socket.write('x-offset: 0\r\nContent-Length: 3000000\r\n\r\nabc');
+  await wait(200);
+  return { socket, answer: () => answer };
+}
+
+test('the token is checked before the body; one chunk at a time per message', async () => {
+  const { id, uploadToken } = (await open({ ...form, file: { name: 'x', size: 3 * MB } })).body;
+  const stranger = await stalled(id, 'otro');
+  assert.match(stranger.answer(), /^HTTP\/1\.1 403 /); // answered without waiting for the rest
+  stranger.socket.destroy();
+
+  const slow = await stalled(id, uploadToken);
+  assert.equal(slow.answer(), '');
+  assert.equal((await put(id, uploadToken, 0, Buffer.from('abc'))).status, 429);
+  slow.socket.destroy(); // once it is gone, the next one gets in
+  await wait(200);
+  assert.equal((await put(id, uploadToken, 0, Buffer.from('abc'))).status, 200);
+  await clearFiles();
 });
 
 const clearFiles = async () => {

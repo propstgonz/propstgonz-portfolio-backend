@@ -69,5 +69,5 @@ export async function startServer(database: ReturnType<typeof testDatabase>, env
     return { status: res.status, body: isJson ? JSON.parse(data.toString()) : data, headers: res.headers };
   }
 
-  return { root, dirs, server, call, log: () => log };
+  return { root, dirs, server, port, call, log: () => log };
 }

@@ -169,13 +169,36 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
     res.status(201).json({ id, uploadToken });
   };
 
+  // Messages with a chunk on its way: their next one waits outside, unread
+  const uploading = new Set<string>();
+  const forbidden = { error: 'Invalid upload token' };
+
+  // Before the body is read: a stranger must not make the server hold 4 MB
+  const admit: RequestHandler = async (req, res, next) => {
+    const id = String(req.params.id);
+    const found = await messages.findOne({ _id: id });
+    if (!found?.token || sha256(req.get('x-upload-token') ?? '') !== found.token) {
+      res.status(403).json(forbidden);
+      return;
+    }
+    if (res.destroyed) return; // gone while we looked: "close" will not fire again
+    if (uploading.has(id)) {
+      res.status(429).json({ error: 'Another chunk is still uploading' });
+      return;
+    }
+    uploading.add(id);
+    res.once('close', () => uploading.delete(id));
+    next();
+  };
+
   const chunk: RequestHandler = async (req, res) => {
     const offset = req.get('x-offset') ?? '';
     const data: unknown = req.body;
     await locked(async () => {
       const found = await messages.findOne({ _id: String(req.params.id) });
-      if (!found?.token || sha256(req.get('x-upload-token') ?? '') !== found.token) {
-        res.status(403).json({ error: 'Invalid upload token' });
+      // Deleted while the chunk was arriving
+      if (!found) {
+        res.status(403).json(forbidden);
         return;
       }
       const { _id, file, complete, received = 0 } = found;
@@ -276,7 +299,7 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
 
   return {
     open: [rateLimit, express.json({ limit: '64kb' }), open],
-    chunk: [express.raw({ type: () => true, limit: MAX_CHUNK_BYTES }), chunk],
+    chunk: [admit, express.raw({ type: () => true, limit: MAX_CHUNK_BYTES }), chunk],
     admin,
     cleanup,
     scheduleCleanup,
