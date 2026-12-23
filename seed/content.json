@@ -447,15 +447,16 @@
       "slug": "playlist2mp3",
       "name": "Playlist2MP3",
       "tagline": "Keeps folders of MP3s in sync with your Spotify playlists, running quietly in the background.",
-      "description": "Playlists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore. Playlist2MP3 checks your public Spotify playlists on a schedule, downloads the songs that are missing and, if you want, removes the ones you took out. You list your playlists in one config file, start it with a single Docker command, and it takes care of the rest.",
+      "description": "Playlists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore. Playlist2MP3 checks your public Spotify playlists on a schedule, downloads the songs that are missing and, if you want, removes the ones you took out. You paste your playlist links in a local web page, start it with Docker, and it takes care of the rest.",
       "highlights": [
         "It aims for the same version you hear on Spotify, rejecting live takes, covers, remixes, karaoke and sped-up edits.",
-        "Mirror mode keeps an exact copy; incremental mode only adds songs, and it only ever deletes files it downloaded itself.",
+        "Mirror mode keeps an exact copy; incremental mode only adds songs. Files it doesn't manage are never touched.",
         "Candidates are searched on YouTube Music with yt-dlp, then scored on title, artist and duration before ffmpeg converts the audio to MP3."
       ],
       "stack": [
         "TypeScript",
         "Node.js",
+        "Astro",
         "Docker",
         "yt-dlp",
         "ffmpeg",
@@ -512,11 +513,11 @@
       "slug": "propstgonz-baronette-es",
       "name": "propstgonz.baronette.es",
       "tagline": "This very website: my portfolio, with a live counter, a blog and a contact form.",
-      "description": "The site you're on right now, built from scratch instead of from a template. It is two projects working together: the website itself, and a small separate service that supplies the blog posts. Yes, I've broken it in production a few times, and the docs in the repo list the bugs and how I fixed them.",
+      "description": "The site you're on right now, built from scratch instead of from a template. It is two projects working together: the website itself, and a backend that keeps all the content in a database and has the private panel where I edit it. Yes, I've broken it in production a few times, and the docs in the repo list the bugs and how I fixed them.",
       "highlights": [
-        "The click counter on the homepage is one number shared by everyone, and it ticks up live on all open tabs.",
+        "The click counter is one number shared by everyone, and it ticks up live on all open tabs.",
         "Every page view records the IP, date and page; where you came from, browser, system and session only if you accept the banner.",
-        "Blog posts are plain Markdown text turned into a page by a renderer I wrote myself that strips out anything unsafe."
+        "Blog posts are plain Markdown, turned into a page and stripped of anything unsafe."
       ],
       "stack": [
         "Astro",
@@ -554,7 +555,7 @@
       "slug": "munozengineer-com",
       "name": "munozengineer.com",
       "tagline": "Personal portfolio site for a mechanical engineer based in Spain.",
-      "description": "One-page website for a mechanical engineer based in Spain. It explains what he does (structural design, thermal systems, precision manufacturing), lists his tools and skills, and lets visitors contact him by email, LinkedIn or a message form. The projects section is still marked as coming soon.",
+      "description": "Portfolio website for a mechanical engineer based in Spain. It explains what he does (structural design, thermal systems, precision manufacturing), shows his projects, each with its own page, and lets visitors contact him by email, LinkedIn or a message form.",
       "highlights": [
         "Gives recruiters and clients one link with his profile, software skills and contact options, open to jobs and consulting.",
         "The contact form accepts up to 5 attachments (10 MB total) and sends them to a separate API at api.munozengineer.com.",
@@ -562,6 +563,8 @@
       ],
       "stack": [
         "Astro",
+        "Node.js",
+        "Express",
         "CSS",
         "WebP"
       ],
