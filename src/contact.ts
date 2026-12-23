@@ -1,6 +1,6 @@
 // The contact form. Messages and their attachments stay on the server and are read in the
-// panel; the mail only says there is a new one. Attachments arrive in chunks of 4 MB, so no
-// request lasts long and no file is ever whole in memory.
+// panel; the mail only says there is a new one. Attachments arrive in chunks (4 MB at most), so
+// no request lasts long and no file is ever whole in memory.
 import { randomBytes } from 'node:crypto';
 import { appendFile, readdir, rm, stat, statfs, truncate, writeFile } from 'node:fs/promises';
 import path from 'node:path';
