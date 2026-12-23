@@ -1,7 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
 import express, { type ErrorRequestHandler } from 'express';
+import { adminRouter } from './admin.ts';
+import { login, requireSession } from './auth.ts';
 import { contact } from './contact.ts';
-import { collections, createClient } from './db.ts';
+import { collections, createClient, createIndexes } from './db.ts';
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
 
@@ -20,6 +22,7 @@ const { content, projects, posts, settings } = collections(db);
 
 try {
   await client.connect();
+  await createIndexes(db);
   await migrate(db, { portfolioDir: PORTFOLIO_DIR, legacyDir: LEGACY_DIR });
 } catch (err) {
   console.error('Startup failed:', err);
@@ -102,6 +105,8 @@ app.post('/counter', async (_req, res) => {
 });
 
 app.post('/contact', contact);
+app.post('/login', express.json(), login(db));
+app.use('/admin', requireSession(db), adminRouter(db));
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });

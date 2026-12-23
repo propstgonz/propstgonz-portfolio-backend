@@ -8,35 +8,40 @@ const MAX_NAME = 100;
 const MAX_EMAIL = 254;
 const MAX_MESSAGE = 5000;
 
-const RATE_LIMIT = 3;
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const hits = new Map<string, number[]>();
+// Sliding window per key, kept in memory: a restart clears it. Also used by the login
+export function rateLimiter(max: number, windowMs: number) {
+  const hits = new Map<string, number[]>();
 
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  function limited(key: string): boolean {
+    const now = Date.now();
+    const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
 
-  if (recent.length >= RATE_LIMIT) {
-    hits.set(ip, recent);
-    return true;
-  }
-
-  recent.push(now);
-  hits.set(ip, recent);
-
-  if (hits.size > 1000) {
-    for (const [key, times] of hits) {
-      if (times.every((t) => now - t >= RATE_WINDOW_MS)) hits.delete(key);
+    if (recent.length >= max) {
+      hits.set(key, recent);
+      return true;
     }
+
+    recent.push(now);
+    hits.set(key, recent);
+
+    if (hits.size > 1000) {
+      for (const [other, times] of hits) {
+        if (times.every((t) => now - t >= windowMs)) hits.delete(other);
+      }
+    }
+
+    return false;
   }
 
-  return false;
+  return { limited, clear: (key: string) => hits.delete(key) };
 }
+
+const contactLimit = rateLimiter(3, 10 * 60 * 1000);
 
 // Before reading the body, so a blocked visitor cannot keep uploading
 const rateLimit: RequestHandler = (req, res, next) => {
   // The web sends the visitor's IP: req.ip here would be the web container
-  if (rateLimited(req.get('x-client-ip') || 'unknown')) {
+  if (contactLimit.limited(req.get('x-client-ip') || 'unknown')) {
     res.status(429).json({ error: 'Too many messages, try again later' });
     return;
   }
