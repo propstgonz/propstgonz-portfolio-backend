@@ -121,18 +121,20 @@ async function buildWeek(db: Db, { start, end, id, previous }: Bounds) {
     { title: 'Visitas por día', head: ['Día', 'Visitas'], rows: days.map((day) => [day, perDay.get(day) ?? 0]) },
     {
       title: 'Personas',
-      head: ['IP', 'Semana', 'Total', 'Primera vez', 'Última vez', 'Páginas', 'Navegador / sistema'],
+      // Four columns so it can be read on a phone
+      head: ['IP', 'Semana / total', 'Primera / última vez', 'Páginas y navegador'],
       rows: [...byIp]
         .sort((a, b) => b[1].length - a[1].length)
-        .map(([ip, own]) => [
-          ip,
-          own.length,
-          info.get(ip)?.count ?? own.length,
-          seen(info.get(ip)?.firstSeen),
-          seen(info.get(ip)?.lastSeen),
-          [...new Set(own.map((visit) => visit.path))].join(' '),
-          [...new Set(own.filter((visit) => visit.browser).map(agent))].join(', ') || '—',
-        ]),
+        .map(([ip, own]) => {
+          const pagesSeen = [...new Set(own.map((visit) => visit.path))].join(' ');
+          const agents = [...new Set(own.filter((visit) => visit.browser).map(agent))].join(', ');
+          return [
+            ip,
+            `${own.length} / ${info.get(ip)?.count ?? own.length}`,
+            `${seen(info.get(ip)?.firstSeen)}\n${seen(info.get(ip)?.lastSeen)}`,
+            agents ? `${pagesSeen}\n${agents}` : pagesSeen,
+          ];
+        }),
     },
   ];
 
@@ -165,12 +167,12 @@ function render(range: string, tables: Table[]): Pick<SendMailOptions, 'text' | 
     [
       title.toUpperCase(),
       ...(note ? [note] : []),
-      ...(head ? (rows!.length ? [head, ...rows!].map((row) => row.join(' | ')) : ['(nada)']) : []),
+      ...(head ? (rows!.length ? [head, ...rows!].map((row) => row.join(' | ').replaceAll('\n', ', ')) : ['(nada)']) : []),
     ].join('\n'),
   );
 
   const cell = (tag: string, value: unknown) =>
-    `<${tag} style="border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top;word-break:break-word">${escape(value)}</${tag}>`;
+    `<${tag} style="border:1px solid #ddd;padding:4px 6px;text-align:left;vertical-align:top;white-space:pre-line;word-break:break-word">${escape(value)}</${tag}>`;
   const row = (tag: string, values: unknown[]) => `<tr>${values.map((value) => cell(tag, value)).join('')}</tr>`;
   const html = tables.map(({ title, note, head, rows }) =>
     [
