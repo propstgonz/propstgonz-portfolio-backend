@@ -9,13 +9,15 @@ import type { Db } from 'mongodb';
 import nodemailer from 'nodemailer';
 import { sha256 } from './auth.ts';
 import { collections, type Message } from './db.ts';
-import { rateLimiter } from './limit.ts';
+import { ipKey, rateLimiter } from './limit.ts';
 
 const MAX_FILE_BYTES = 3 * 1024 ** 3;
 const MAX_CHUNK_BYTES = 4 * 1024 ** 2;
 const KEEP_FREE_BYTES = 10 * 1024 ** 3; // never fill the disk
-const STALE_MS = 2 * 60 * 60 * 1000;
+const STALE_MS = 2 * 60 * 60 * 1000; // an upload without news
+const MAX_UPLOAD_MS = 24 * 60 * 60 * 1000; // an upload, however busy
 const CLEANUP_MS = 60 * 60 * 1000;
+const NO_ROOM = 'No room for attachments right now, send the message without the file';
 
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
@@ -30,7 +32,7 @@ export const mailer = () =>
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 
-// Reservations, chunk writes and deletes must not overlap: one at a time.
+// Room checks, chunk writes and deletes must not overlap: one at a time.
 // ponytail: one lock for everything; one per message if uploads ever queue up
 let queue: Promise<unknown> = Promise.resolve();
 function locked<T>(task: () => Promise<T>): Promise<T> {
@@ -69,6 +71,8 @@ export type InboxOptions = {
 export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
   const { messages } = collections(db);
   const attempts = rateLimiter(3, 10 * 60 * 1000);
+  // Unfinished upload of each visitor. Only in memory: the IP is never stored
+  const halfUploads = new Map<string, string>();
 
   // Without the text of the message. It is already saved: a mail problem is only logged
   function notify({ name, email, file }: Message): void {
@@ -84,16 +88,22 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
       .catch((err) => console.error('[contact] notice not sent', err));
   }
 
-  // Declared size of every attachment, the ones still uploading included
-  async function usage() {
-    const list = await messages.find({ file: { $exists: true } }).toArray();
-    let used = 0;
-    let pending = 0; // still to be written
-    for (const { file, complete, received = 0 } of list) {
-      used += file!.size;
-      if (!complete) pending += file!.size - received;
-    }
-    return { used, pending };
+  // What the attachments really take: only what has arrived, not what was announced
+  async function used(): Promise<number> {
+    const sum = messages.aggregate<{ total: number }>([{ $group: { _id: null, total: { $sum: '$received' } } }]);
+    return (await sum.next())?.total ?? 0;
+  }
+
+  // Written like this so that a limit that is not a number lets nothing in
+  async function fits(bytes: number): Promise<boolean> {
+    const { bavail, bsize } = await statfs(dir);
+    return (await used()) + bytes <= maxBytes && bavail * bsize - bytes >= KEEP_FREE_BYTES;
+  }
+
+  // An unfinished upload and its file. A finished message is never touched
+  async function dropUpload(id: string): Promise<void> {
+    const { deletedCount } = await messages.deleteOne({ _id: id, complete: false });
+    if (deletedCount) await rm(path.join(dir, id), { force: true });
   }
 
   // Before reading the body, so a blocked visitor cannot keep trying
@@ -142,17 +152,18 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
     }
 
     const uploadToken = randomBytes(32).toString('base64url');
-    const fits = await locked(async () => {
-      const { used, pending } = await usage();
-      const { bavail, bsize } = await statfs(dir);
-      // Written like this so that a limit that is not a number lets nothing in
-      if (!(used + file.size <= maxBytes && bavail * bsize - pending - file.size >= KEEP_FREE_BYTES)) return false;
+    const visitor = ipKey(req.get('x-client-ip') || 'unknown');
+    const accepted = await locked(async () => {
+      const previous = halfUploads.get(visitor);
+      if (previous) await dropUpload(previous);
+      if (!(await fits(file.size))) return false;
       await writeFile(path.join(dir, id), '', { flag: 'wx' });
       await messages.insertOne({ ...doc, file, token: sha256(uploadToken), received: 0, activeAt: doc.at });
+      halfUploads.set(visitor, id);
       return true;
     });
-    if (!fits) {
-      res.status(507).json({ error: 'No room for attachments right now, send the message without the file' });
+    if (!accepted) {
+      res.status(507).json({ error: NO_ROOM });
       return;
     }
     res.status(201).json({ id, uploadToken });
@@ -177,6 +188,11 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
         res.status(400).json({ error: 'Invalid chunk' });
         return;
       }
+      if (!(await fits(data.length))) {
+        await dropUpload(_id);
+        res.status(507).json({ error: NO_ROOM });
+        return;
+      }
       // Anything after `received` is left from a chunk that was not finished: dropped
       const target = path.join(dir, _id);
       await truncate(target, received);
@@ -196,7 +212,7 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
     const list = await messages.find({ complete: true }).sort({ at: -1 }).toArray();
     res.json({
       messages: list.map(({ _id, at, name, email, message, read, file }) => ({ id: _id, at, name, email, message, read, file })),
-      used: (await usage()).used,
+      used: await used(),
       max: maxBytes,
     });
   });
@@ -242,10 +258,9 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
   const cleanup = () =>
     locked(async () => {
       const old = new Date(Date.now() - STALE_MS);
-      for (const { _id } of await messages.find({ complete: false, activeAt: { $lt: old } }).toArray()) {
-        await rm(path.join(dir, _id), { force: true });
-        await messages.deleteOne({ _id });
-      }
+      const tooLong = new Date(Date.now() - MAX_UPLOAD_MS);
+      const abandoned = { complete: false, $or: [{ activeAt: { $lt: old } }, { at: { $lt: tooLong } }] };
+      for (const { _id } of await messages.find(abandoned).toArray()) await dropUpload(_id);
       // Only names like ours, in case the folder is not the right one
       for (const name of (await readdir(dir)).filter((entry) => /^[0-9a-f]{32}$/.test(entry))) {
         const file = path.join(dir, name);

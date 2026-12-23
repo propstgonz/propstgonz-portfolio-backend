@@ -120,10 +120,11 @@ test('upload in chunks, download it whole or by range, delete it', async () => {
   const { body } = await open({ ...form, file: { name: '../informe "año".pdf', size: data.length } });
   const { id, uploadToken } = body;
   assert.equal((await list()).messages.length, 0); // not while it is uploading
-  assert.equal((await list()).used, data.length);
+  assert.equal((await list()).used, 0);
 
   assert.equal((await put(id, 'otro', 0, data.subarray(0, 10))).status, 403);
   assert.deepEqual((await put(id, uploadToken, 0, data.subarray(0, 4 * MB))).body, { received: 4 * MB, done: false });
+  assert.equal((await list()).used, 4 * MB);
   const wrong = await put(id, uploadToken, 0, data.subarray(0, 10));
   assert.deepEqual([wrong.status, wrong.body.received], [409, 4 * MB]);
   assert.equal((await put(id, uploadToken, 4 * MB, data.subarray(0, 4 * MB + 1))).status, 400); // over 4 MB
@@ -149,14 +150,48 @@ test('upload in chunks, download it whole or by range, delete it', async () => {
   assert.equal((await list()).used, 0);
 });
 
-test('the total limit holds when the requests arrive at once; without a file it always fits', async () => {
-  const results = await Promise.all(
-    Array.from({ length: 5 }, () => open({ ...form, file: { name: 'x', size: 8 * MB } })),
-  );
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 201, 507, 507, 507]);
+const clearFiles = async () => {
+  for (const name of await readdir(dir)) await rm(path.join(dir, name), { force: true });
+};
+
+test('announcing a file takes no room: only what arrives does', async () => {
+  const huge = { ...form, file: { name: 'x', size: MAX } };
+  const results = await Promise.all(Array.from({ length: 10 }, () => open(huge)));
+  assert.deepEqual([...new Set(results.map((r) => r.status))], [201]);
+  assert.equal((await list()).used, 0);
+  assert.equal((await open({ ...form, file: { name: 'x', size: MB } })).status, 201);
+  assert.equal((await open({ ...form, file: { name: 'x', size: MAX + 1 } })).status, 507);
+  await clearFiles();
+});
+
+test('a chunk that no longer fits drops the upload; without a file it always fits', async () => {
+  const data = randomBytes(4 * MB);
+  const big = { ...form, file: { name: 'x', size: 12 * MB } };
+  const first = (await open(big)).body;
+  const second = (await open(big)).body;
+  for (const offset of [0, 4 * MB, 8 * MB]) assert.equal((await put(first.id, first.uploadToken, offset, data)).status, 200);
+  for (const offset of [0, 4 * MB]) assert.equal((await put(second.id, second.uploadToken, offset, data)).status, 200);
+  const full = await put(second.id, second.uploadToken, 8 * MB, data); // 12 + 12 > 20
+  assert.deepEqual(full, { ...full, status: 507, body: { error: 'No room for attachments right now, send the message without the file' } });
+  assert.deepEqual(await readdir(dir), [first.id]);
+  assert.equal(await messages.countDocuments(), 1);
+  assert.deepEqual([(await list()).used, (await list()).max], [12 * MB, MAX]);
   assert.equal((await open(form)).status, 201);
-  assert.deepEqual([(await list()).used, (await list()).max], [16 * MB, MAX]);
-  for (const { _id } of await messages.find().toArray()) await rm(path.join(dir, _id), { force: true });
+  await clearFiles();
+});
+
+test('one unfinished upload per visitor, IPv6 by /64; a finished one stays', async () => {
+  const small = { ...form, file: { name: 'x', size: 3 } };
+  const done = (await open(small, '2001:db8:1:2::1')).body;
+  await put(done.id, done.uploadToken, 0, Buffer.from('abc'));
+  const half = (await open(small, '2001:db8:1:2::2')).body;
+  const newer = (await open(small, '2001:0db8:0001:0002:ffff::3')).body;
+  assert.equal((await put(half.id, half.uploadToken, 0, Buffer.from('abc'))).status, 403);
+  assert.deepEqual((await readdir(dir)).sort(), [done.id, newer.id].sort());
+  // Same /64: the fourth message is one too many
+  assert.equal((await open(form, '2001:db8:1:2::4')).status, 429);
+  assert.equal((await open(form, '2001:db8:1:3::1')).status, 201);
+  await clearFiles();
 });
 
 test('if the mail is down the message is saved and the visitor gets OK', async () => {
@@ -173,8 +208,10 @@ test('cleanup only drops abandoned uploads and old files without a message', asy
   await put(done.id, done.uploadToken, 0, data);
   const abandoned = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
   const running = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
+  const endless = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
   const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
   await messages.updateMany({ _id: { $in: [done.id, abandoned.id] } }, { $set: { activeAt: old, at: old } });
+  await messages.updateOne({ _id: endless.id }, { $set: { at: new Date(Date.now() - 25 * 60 * 60 * 1000) } });
   const orphan = 'f'.repeat(32);
   for (const name of [orphan, 'e'.repeat(32), 'ajeno.txt']) await writeFile(path.join(dir, name), 'x');
   for (const name of [orphan, 'ajeno.txt', done.id]) await utimes(path.join(dir, name), old, old);
