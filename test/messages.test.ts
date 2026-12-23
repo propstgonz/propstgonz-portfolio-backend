@@ -1,0 +1,185 @@
+// The contact form against the real server. The mail goes to a tiny SMTP server in here.
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { createServer, type AddressInfo, type Socket } from 'node:net';
+import path from 'node:path';
+import { after, before, beforeEach, test } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
+import { setUser } from '../src/auth.ts';
+import { createInbox } from '../src/contact.ts';
+import { collections } from '../src/db.ts';
+import { startServer, testDatabase } from './helpers.ts';
+
+const database = testDatabase('messages');
+const { client, db } = database;
+const { messages } = collections(db);
+const MB = 1024 ** 2;
+const MAX = 20 * MB;
+
+const mails: string[] = [];
+let mailDown = false;
+const smtp = createServer((socket: Socket) => {
+  if (mailDown) return void socket.destroy();
+  let data = '';
+  let inMail = false;
+  socket.write('220 test\r\n');
+  socket.on('data', (chunk) => {
+    data += chunk;
+    if (inMail) {
+      if (!data.endsWith('\r\n.\r\n')) return;
+      mails.push(data);
+      inMail = false;
+      socket.write('250 ok\r\n');
+    } else if (data.startsWith('DATA')) {
+      inMail = true;
+      socket.write('354 go\r\n');
+    } else socket.write(data.startsWith('QUIT') ? '221 bye\r\n' : '250 ok\r\n');
+    data = '';
+  });
+});
+
+let server: Awaited<ReturnType<typeof startServer>>;
+let call: (typeof server)['call'];
+let session: Record<string, string>;
+let dir: string;
+let ip = 0;
+
+before(async () => {
+  smtp.listen(0);
+  await once(smtp, 'listening');
+  server = await startServer(database, {
+    MESSAGES_MAX_GB: String(MAX / 1024 ** 3),
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String((smtp.address() as AddressInfo).port),
+    SMTP_USER: 'web@example.test',
+    CONTACT_TO: 'yo@example.test',
+  });
+  call = server.call;
+  dir = server.dirs.messages;
+  await setUser(db, 'admin', 'una contraseña larga');
+  const { body } = await call('POST', '/login', { body: { user: 'admin', password: 'una contraseña larga' } });
+  session = { 'x-session': body.token };
+});
+
+beforeEach(async () => {
+  mails.length = 0;
+  mailDown = false;
+  await messages.deleteMany({});
+});
+
+after(async () => {
+  server.server.kill();
+  smtp.close();
+  await db.dropDatabase();
+  await client.close();
+  await rm(server.root, { recursive: true, force: true });
+});
+
+const form = { name: 'Ana', email: 'ana@example.test', message: 'Texto secreto\nen dos líneas' };
+// Every message from a new IP, or the rate limit gets in the way
+const open = (body: unknown, from = `198.51.100.${++ip}`) =>
+  call('POST', '/contact', { body, headers: { 'x-client-ip': from } });
+const put = (id: string, token: string, offset: number, data: Buffer) =>
+  call('PUT', `/contact/${id}/file`, {
+    body: data,
+    headers: { 'x-upload-token': token, 'x-offset': String(offset), 'content-type': 'application/octet-stream' },
+  });
+const list = async () => (await call('GET', '/admin/messages', { headers: session })).body;
+// Waits for a mail that says `text`; earlier tests may still be delivering theirs
+const mail = async (text = '') => {
+  const found = () => mails.filter((m) => m.includes(text));
+  for (let i = 0; i < 50 && !found().length; i++) await wait(100);
+  return found().join('').replace(/=\r\n/g, '');
+};
+const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex');
+
+test('without a file: saved, listed, marked as read; the notice has no text', async () => {
+  const { status, body } = await open(form);
+  assert.deepEqual([status, Object.keys(body)], [201, ['id']]);
+  const sent = await mail();
+  assert.match(sent, /Nuevo mensaje de Ana/);
+  assert.match(sent, /panel#mensajes/);
+  assert.doesNotMatch(sent, /secreto/);
+
+  const [message] = (await list()).messages;
+  assert.deepEqual({ ...message, at: 0 }, { id: body.id, at: 0, ...form, read: false });
+  assert.equal((await call('PUT', `/admin/messages/${body.id}`, { headers: session, body: { read: true } })).status, 200);
+  assert.equal((await list()).messages[0].read, true);
+  assert.equal((await call('GET', '/admin/messages')).status, 401);
+
+  assert.equal((await open({ ...form, name: 'a\nb' })).status, 400);
+  assert.deepEqual((await open({ ...form, file: { name: 'x', size: 3 * 1024 ** 3 + 1 } })).body, { error: 'Your file exceeds 3GB' });
+  for (let i = 0; i < 3; i++) await open(form, '192.0.2.9');
+  assert.equal((await open(form, '192.0.2.9')).status, 429);
+});
+
+test('upload in chunks, download it whole or by range, delete it', async () => {
+  const data = randomBytes(9 * MB);
+  const { body } = await open({ ...form, file: { name: '../informe "año".pdf', size: data.length } });
+  const { id, uploadToken } = body;
+  assert.equal((await list()).messages.length, 0); // not while it is uploading
+  assert.equal((await list()).used, data.length);
+
+  assert.equal((await put(id, 'otro', 0, data.subarray(0, 10))).status, 403);
+  assert.deepEqual((await put(id, uploadToken, 0, data.subarray(0, 4 * MB))).body, { received: 4 * MB, done: false });
+  const wrong = await put(id, uploadToken, 0, data.subarray(0, 10));
+  assert.deepEqual([wrong.status, wrong.body.received], [409, 4 * MB]);
+  assert.equal((await put(id, uploadToken, 4 * MB, data.subarray(0, 4 * MB + 1))).status, 400); // over 4 MB
+  // The same chunk twice at once: one goes in, the other one does not
+  const twice = await Promise.all([1, 2].map(() => put(id, uploadToken, 4 * MB, data.subarray(4 * MB, 8 * MB))));
+  assert.deepEqual(twice.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await put(id, uploadToken, 8 * MB, data.subarray(0, 2 * MB))).status, 400); // more than declared
+  assert.ok(!mails.some((m) => m.includes('informe'))); // no notice until it is whole
+  assert.deepEqual((await put(id, uploadToken, 8 * MB, data.subarray(8 * MB))).body, { received: data.length, done: true });
+  assert.equal((await put(id, uploadToken, data.length, Buffer.from('x'))).status, 409);
+  assert.match(await mail('informe'), /informe/);
+
+  const file = await call('GET', `/admin/messages/${id}/file`, { headers: session });
+  assert.equal(hash(file.body), hash(data));
+  assert.equal(file.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(file.headers.get('content-disposition')!, /^attachment; filename="informe .*filename\*=UTF-8''informe%20%22a%C3%B1o%22\.pdf$/);
+  const part = await call('GET', `/admin/messages/${id}/file`, { headers: { ...session, range: 'bytes=100-199' } });
+  assert.deepEqual([part.status, part.body], [206, data.subarray(100, 200)]);
+
+  assert.equal((await call('DELETE', `/admin/messages/${id}`, { headers: session })).status, 200);
+  assert.deepEqual(await readdir(dir), []);
+  assert.equal((await list()).used, 0);
+});
+
+test('the total limit holds when the requests arrive at once; without a file it always fits', async () => {
+  const results = await Promise.all(
+    Array.from({ length: 5 }, () => open({ ...form, file: { name: 'x', size: 8 * MB } })),
+  );
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 201, 507, 507, 507]);
+  assert.equal((await open(form)).status, 201);
+  assert.deepEqual([(await list()).used, (await list()).max], [16 * MB, MAX]);
+  for (const { _id } of await messages.find().toArray()) await rm(path.join(dir, _id), { force: true });
+});
+
+test('if the mail is down the message is saved and the visitor gets OK', async () => {
+  mailDown = true;
+  assert.equal((await open(form)).status, 201);
+  assert.equal((await list()).messages.length, 1);
+  for (let i = 0; i < 50 && !server.log().includes('notice not sent'); i++) await wait(100);
+  assert.match(server.log(), /notice not sent/);
+});
+
+test('cleanup only drops abandoned uploads and old files without a message', async () => {
+  const data = Buffer.from('abc');
+  const done = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
+  await put(done.id, done.uploadToken, 0, data);
+  const abandoned = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
+  const running = (await open({ ...form, file: { name: 'x', size: 3 } })).body;
+  const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+  await messages.updateMany({ _id: { $in: [done.id, abandoned.id] } }, { $set: { activeAt: old, at: old } });
+  const orphan = 'f'.repeat(32);
+  for (const name of [orphan, 'e'.repeat(32), 'ajeno.txt']) await writeFile(path.join(dir, name), 'x');
+  for (const name of [orphan, 'ajeno.txt', done.id]) await utimes(path.join(dir, name), old, old);
+
+  await createInbox(db, { dir, maxBytes: MAX, siteUrl: '' }).cleanup();
+  assert.deepEqual((await readdir(dir)).sort(), [done.id, running.id, 'e'.repeat(32), 'ajeno.txt'].sort());
+  assert.deepEqual((await messages.find().toArray()).map((m) => m._id).sort(), [done.id, running.id].sort());
+});

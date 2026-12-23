@@ -43,6 +43,21 @@ export type Week = {
   sentAt?: Date;
 };
 
+// A message of the contact form. The sender's IP is not stored
+export type Message = {
+  _id: string; // also the name of its file
+  at: Date;
+  name: string;
+  email: string;
+  message: string;
+  read: boolean;
+  complete: boolean; // false while the attachment is uploading
+  file?: { name: string; size: number };
+  token?: string; // sha256 of the upload token
+  received?: number;
+  activeAt?: Date; // last chunk, to drop abandoned uploads
+};
+
 export function createClient(url: string): MongoClient {
   // ignoreUndefined: a post without pubDate is stored without it, not as null
   return new MongoClient(url, { ignoreUndefined: true, serverSelectionTimeoutMS: 5000 });
@@ -59,6 +74,7 @@ export function collections(db: Db) {
     visits: db.collection<Visit>('visits'),
     visitors: db.collection<Visitor>('visitors'),
     weeks: db.collection<Week>('weeks'),
+    messages: db.collection<Message>('messages'),
     // Old collection, read only: it is the way back
     blogposts: db.collection<{ url: string }>('blogposts'),
   };

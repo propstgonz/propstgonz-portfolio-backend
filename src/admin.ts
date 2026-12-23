@@ -1,6 +1,6 @@
 import { mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import express from 'express';
+import express, { type Router } from 'express';
 import type { Db } from 'mongodb';
 import { collections, type Post, type Project } from './db.ts';
 import { markdownPath, newestFirst, projectMarkdown, toMarkdown, writeMarkdown } from './posts.ts';
@@ -21,11 +21,12 @@ const COPY_WARNING = 'Guardado en la base, pero no se pudo actualizar la copia .
 const trashName = (folder: string, slug: string) => `${folder}-${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 // Everything under /admin: the session is already checked
-export function adminRouter(db: Db, portfolioDir: string, bucketUrl: string) {
+export function adminRouter(db: Db, portfolioDir: string, bucketUrl: string, messages: Router) {
   const { sessions, content, projects } = collections(db);
   const router = express.Router();
   router.post('/upload', uploadImage(portfolioDir, bucketUrl));
   router.use(express.json({ limit: '1mb' }));
+  router.use('/messages', messages);
 
   router.get('/me', (_req, res) => {
     res.json({ user: res.locals.session.user });

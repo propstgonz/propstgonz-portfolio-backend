@@ -1,8 +1,20 @@
+// The contact form. Messages and their attachments stay on the server and are read in the
+// panel; the mail only says there is a new one. Attachments arrive in chunks of 4 MB, so no
+// request lasts long and no file is ever whole in memory.
+import { randomBytes } from 'node:crypto';
+import { appendFile, readdir, rm, stat, statfs, truncate, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import express, { type RequestHandler } from 'express';
+import type { Db } from 'mongodb';
 import nodemailer from 'nodemailer';
+import { sha256 } from './auth.ts';
+import { collections, type Message } from './db.ts';
 
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-const MAX_BODY_BYTES = MAX_ATTACHMENT_BYTES + 64 * 1024;
+const MAX_FILE_BYTES = 3 * 1024 ** 3;
+const MAX_CHUNK_BYTES = 4 * 1024 ** 2;
+const KEEP_FREE_BYTES = 10 * 1024 ** 3; // never fill the disk
+const STALE_MS = 2 * 60 * 60 * 1000;
+const CLEANUP_MS = 60 * 60 * 1000;
 
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
@@ -36,28 +48,6 @@ export function rateLimiter(max: number, windowMs: number) {
   return { limited, clear: (key: string) => hits.delete(key) };
 }
 
-const contactLimit = rateLimiter(3, 10 * 60 * 1000);
-
-// Before reading the body, so a blocked visitor cannot keep uploading
-const rateLimit: RequestHandler = (req, res, next) => {
-  // The web sends the visitor's IP: req.ip here would be the web container
-  if (contactLimit.limited(req.get('x-client-ip') || 'unknown')) {
-    res.status(429).json({ error: 'Too many messages, try again later' });
-    return;
-  }
-  next();
-};
-
-function cleanField(value: FormDataEntryValue | null, max: number, multiline = false): string | null {
-  if (typeof value !== 'string') return null;
-  // Forms send line breaks as CRLF: count each one as a single character
-  const trimmed = value.replace(/\r\n?/g, '\n').trim();
-  if (!trimmed || trimmed.length > max) return null;
-  // Name and email end up in mail headers: one line only
-  if (!multiline && trimmed.includes('\n')) return null;
-  return trimmed;
-}
-
 // The SMTP server from the environment. Also used by the weekly report
 export const mailer = () =>
   nodemailer.createTransport({
@@ -67,15 +57,91 @@ export const mailer = () =>
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 
-const send: RequestHandler = async (req, res) => {
-  try {
-    const headers = { 'content-type': req.get('content-type') ?? '' };
-    const formData = await new Response(req.body, { headers }).formData();
-    const name = cleanField(formData.get('name'), MAX_NAME);
-    const email = cleanField(formData.get('email'), MAX_EMAIL);
-    const message = cleanField(formData.get('message'), MAX_MESSAGE, true);
+// Reservations, chunk writes and deletes must not overlap: one at a time.
+// ponytail: one lock for everything; one per message if uploads ever queue up
+let queue: Promise<unknown> = Promise.resolve();
+function locked<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task);
+  queue = run.catch(() => {});
+  return run;
+}
 
-    if (!name || !email || !message) {
+function cleanField(value: unknown, max: number, multiline = false): string | null {
+  if (typeof value !== 'string') return null;
+  // Forms send line breaks as CRLF: count each one as a single character
+  const trimmed = value.replace(/\r\n?/g, '\n').trim();
+  if (!trimmed || trimmed.length > max) return null;
+  // Name and email end up in mail headers: one line only
+  if (!multiline && trimmed.includes('\n')) return null;
+  return trimmed;
+}
+
+// Only shown and offered as the download name: the file on disk is called like the message.
+// Without folders, control characters or the ones that reverse the reading order
+const cleanFileName = (name: string) =>
+  name.split(/[\\/]/).pop()!.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, 255) || 'file';
+
+function readableSize(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const power = Math.min(Math.floor(Math.log2(bytes || 1) / 10), 3);
+  return `${(bytes / 1024 ** power).toLocaleString('es-ES', { maximumFractionDigits: 1 })} ${units[power]}`;
+}
+
+export type InboxOptions = {
+  dir: string; // MESSAGES_DIR: one file per message, not served by anyone
+  maxBytes: number; // all attachments together
+  siteUrl: string;
+};
+
+export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
+  const { messages } = collections(db);
+  const attempts = rateLimiter(3, 10 * 60 * 1000);
+
+  // Without the text of the message. It is already saved: a mail problem is only logged
+  function notify({ name, email, file }: Message): void {
+    const attachment = file ? `\nAdjunto: ${file.name} (${readableSize(file.size)})` : '';
+    mailer()
+      .sendMail({
+        from: { name, address: process.env.SMTP_USER ?? '' },
+        replyTo: { name, address: email },
+        to: process.env.CONTACT_TO,
+        subject: `[portfolio] Nuevo mensaje de ${name}`,
+        text: `Tienes un mensaje nuevo en el panel.\n\nDe: ${name} <${email}>${attachment}\n\n${siteUrl}/panel#mensajes\n`,
+      })
+      .catch((err) => console.error('[contact] notice not sent', err));
+  }
+
+  // Declared size of every attachment, the ones still uploading included
+  async function usage() {
+    const list = await messages.find({ file: { $exists: true } }).toArray();
+    let used = 0;
+    let pending = 0; // still to be written
+    for (const { file, complete, received = 0 } of list) {
+      used += file!.size;
+      if (!complete) pending += file!.size - received;
+    }
+    return { used, pending };
+  }
+
+  // Before reading the body, so a blocked visitor cannot keep trying
+  const rateLimit: RequestHandler = (req, res, next) => {
+    // The web sends the visitor's IP: req.ip here would be the web container
+    if (attempts.limited(req.get('x-client-ip') || 'unknown')) {
+      res.status(429).json({ error: 'Too many messages, try again later' });
+      return;
+    }
+    next();
+  };
+
+  const open: RequestHandler = async (req, res) => {
+    const body = req.body ?? {};
+    const name = cleanField(body.name, MAX_NAME);
+    const email = cleanField(body.email, MAX_EMAIL);
+    const message = cleanField(body.message, MAX_MESSAGE, true);
+    const sent = body.file ?? undefined;
+    const sentOk = sent === undefined || (typeof sent.name === 'string' && Number.isSafeInteger(sent.size) && sent.size >= 0);
+
+    if (!name || !email || !message || !sentOk) {
       res.status(400).json({ error: 'Missing or invalid fields' });
       return;
     }
@@ -85,38 +151,146 @@ const send: RequestHandler = async (req, res) => {
       return;
     }
 
-    const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
-    const file = formData.get('file');
-
-    if (file && typeof file !== 'string') {
-      if (file.size > MAX_ATTACHMENT_BYTES) {
-        res.status(400).json({ error: 'Your file exceeds 25MB' });
-        return;
-      }
-
-      if (file.size > 0) {
-        attachments.push({
-          filename: file.name,
-          content: Buffer.from(await file.arrayBuffer()),
-          contentType: file.type || 'application/octet-stream',
-        });
-      }
+    if (sent?.size > MAX_FILE_BYTES) {
+      res.status(400).json({ error: 'Your file exceeds 3GB' });
+      return;
     }
 
-    await mailer().sendMail({
-      from: { name, address: process.env.SMTP_USER ?? '' },
-      replyTo: email,
-      to: process.env.CONTACT_TO,
-      subject: `[portfolio] Message from ${name}`,
-      text: `From: ${name} <${email}>\n\n${message}`,
-      attachments,
+    // An empty file counts as no file
+    const file = sent?.size ? { name: cleanFileName(sent.name), size: sent.size as number } : undefined;
+    const id = randomBytes(16).toString('hex');
+    const doc: Message = { _id: id, at: new Date(), name, email, message, read: false, complete: !file };
+
+    if (!file) {
+      await messages.insertOne(doc);
+      notify(doc);
+      res.status(201).json({ id });
+      return;
+    }
+
+    const uploadToken = randomBytes(32).toString('base64url');
+    const fits = await locked(async () => {
+      const { used, pending } = await usage();
+      const { bavail, bsize } = await statfs(dir);
+      // Written like this so that a limit that is not a number lets nothing in
+      if (!(used + file.size <= maxBytes && bavail * bsize - pending - file.size >= KEEP_FREE_BYTES)) return false;
+      await writeFile(path.join(dir, id), '', { flag: 'wx' });
+      await messages.insertOne({ ...doc, file, token: sha256(uploadToken), received: 0, activeAt: doc.at });
+      return true;
+    });
+    if (!fits) {
+      res.status(507).json({ error: 'No room for attachments right now, send the message without the file' });
+      return;
+    }
+    res.status(201).json({ id, uploadToken });
+  };
+
+  const chunk: RequestHandler = async (req, res) => {
+    const offset = req.get('x-offset') ?? '';
+    const data: unknown = req.body;
+    await locked(async () => {
+      const found = await messages.findOne({ _id: String(req.params.id) });
+      if (!found?.token || sha256(req.get('x-upload-token') ?? '') !== found.token) {
+        res.status(403).json({ error: 'Invalid upload token' });
+        return;
+      }
+      const { _id, file, complete, received = 0 } = found;
+      // The browser carries on from `received`; equal to the size means there is nothing left
+      if (complete || offset !== String(received)) {
+        res.status(409).json({ error: 'Unexpected offset', received });
+        return;
+      }
+      if (!Buffer.isBuffer(data) || !data.length || received + data.length > file!.size) {
+        res.status(400).json({ error: 'Invalid chunk' });
+        return;
+      }
+      // Anything after `received` is left from a chunk that was not finished: dropped
+      const target = path.join(dir, _id);
+      await truncate(target, received);
+      await appendFile(target, data);
+      const total = received + data.length;
+      const done = total === file!.size;
+      await messages.updateOne({ _id }, { $set: { received: total, complete: done, activeAt: new Date() } });
+      if (done) notify(found);
+      res.json({ received: total, done });
+    });
+  };
+
+  // Behind the admin session
+  const admin = express.Router();
+
+  admin.get('/', async (_req, res) => {
+    const list = await messages.find({ complete: true }).sort({ at: -1 }).toArray();
+    res.json({
+      messages: list.map(({ _id, at, name, email, message, read, file }) => ({ id: _id, at, name, email, message, read, file })),
+      used: (await usage()).used,
+      max: maxBytes,
+    });
+  });
+
+  admin.put('/:id', async (req, res) => {
+    const read: unknown = req.body?.read;
+    if (typeof read !== 'boolean') {
+      res.status(400).json({ error: 'Falta indicar si está leído' });
+      return;
+    }
+    const { matchedCount } = await messages.updateOne({ _id: req.params.id }, { $set: { read } });
+    if (matchedCount) res.json({ ok: true });
+    else res.status(404).json({ error: 'Ese mensaje ya no existe' });
+  });
+
+  // For good, without a trash: it is how space is freed
+  admin.delete('/:id', async (req, res) => {
+    const found = await locked(async () => {
+      const message = await messages.findOne({ _id: req.params.id });
+      if (!message) return false;
+      await rm(path.join(dir, message._id), { force: true });
+      await messages.deleteOne({ _id: message._id });
+      return true;
+    });
+    if (found) res.json({ ok: true });
+    else res.status(404).json({ error: 'Ese mensaje ya no existe' });
+  });
+
+  // Always a download, never shown: a stranger uploaded it. Range requests resume it
+  admin.get('/:id/file', async (req, res) => {
+    const found = await messages.findOne({ _id: req.params.id, complete: true });
+    if (!found?.file) {
+      res.status(404).json({ error: 'Ese fichero no existe' });
+      return;
+    }
+    res.download(found._id, found.file.name, {
+      root: dir,
+      headers: { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' },
+    });
+  });
+
+  // Only abandoned uploads and files left without a message
+  const cleanup = () =>
+    locked(async () => {
+      const old = new Date(Date.now() - STALE_MS);
+      for (const { _id } of await messages.find({ complete: false, activeAt: { $lt: old } }).toArray()) {
+        await rm(path.join(dir, _id), { force: true });
+        await messages.deleteOne({ _id });
+      }
+      // Only names like ours, in case the folder is not the right one
+      for (const name of (await readdir(dir)).filter((entry) => /^[0-9a-f]{32}$/.test(entry))) {
+        const file = path.join(dir, name);
+        if ((await stat(file)).mtime < old && !(await messages.findOne({ _id: name }))) await rm(file);
+      }
     });
 
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('[contact]', err);
-    res.status(500).json({ error: 'Failed to send' });
+  function scheduleCleanup(): void {
+    const run = () => cleanup().catch((err) => console.error('[contact] cleanup', err));
+    run();
+    setInterval(run, CLEANUP_MS).unref();
   }
-};
 
-export const contact = [rateLimit, express.raw({ type: 'multipart/form-data', limit: MAX_BODY_BYTES }), send];
+  return {
+    open: [rateLimit, express.json({ limit: '64kb' }), open],
+    chunk: [express.raw({ type: () => true, limit: MAX_CHUNK_BYTES }), chunk],
+    admin,
+    cleanup,
+    scheduleCleanup,
+  };
+}

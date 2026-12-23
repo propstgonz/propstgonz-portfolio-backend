@@ -1,23 +1,21 @@
 // Starts the real server against the test Mongo and calls it like the web does.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer, type AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { collections } from '../src/db.ts';
-import { testDatabase } from './helpers.ts';
+import { startServer, testDatabase } from './helpers.ts';
 
-const { url, client, db } = testDatabase('admin');
-const { blogposts, sessions } = collections(db);
+const database = testDatabase('admin');
+const { url, client, db } = database;
+const { sessions } = collections(db);
 const PASSWORD = 'una contraseña larga';
 
 let root: string;
 let portfolio: string;
-let server: ChildProcess;
-let base: string;
+let server: Awaited<ReturnType<typeof startServer>>;
+let call: (typeof server)['call'];
 
 const createUser = (name: string, password: string, repeated = password) =>
   execFileSync(process.execPath, ['src/create-user.ts', name], {
@@ -27,56 +25,18 @@ const createUser = (name: string, password: string, repeated = password) =>
     stdio: 'pipe',
   });
 
-async function call(method: string, route: string, options: { body?: unknown; headers?: Record<string, string> } = {}) {
-  const { body, headers } = options;
-  const raw = body instanceof Buffer;
-  const res = await fetch(base + route, {
-    method,
-    headers: { 'x-api-key': 'key', ...(body && !raw ? { 'content-type': 'application/json' } : {}), ...headers },
-    body: raw ? new Uint8Array(body) : body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : undefined };
-}
-
 const login = (user: unknown, password: string, ip: string) =>
   call('POST', '/login', { body: { user, password }, headers: { 'x-client-ip': ip } });
 
 before(async () => {
-  root = await mkdtemp(path.join(tmpdir(), 'portfolio-'));
-  portfolio = path.join(root, 'portfolio');
-  await mkdir(path.join(portfolio, 'bucket/posts/1488'), { recursive: true });
-  await writeFile(path.join(portfolio, 'bucket/posts/1488/mmm.png'), 'png'); // the migration moves it
-  await writeFile(path.join(portfolio, 'bucket/posts/uno.md'), "---\ntitle: 'Uno'\n---\ntexto\n");
-  await mkdir(path.join(root, 'legacy'));
-  await writeFile(path.join(root, 'legacy/counter.json'), '{"count":1}');
-  await db.dropDatabase();
-  await blogposts.insertOne({ url: 'https://bucket.baronette.es/posts/uno.md' });
-
-  const probe = createServer().listen(0);
-  await once(probe, 'listening');
-  const { port } = probe.address() as AddressInfo;
-  probe.close();
-  base = `http://localhost:${port}`;
-  server = spawn(process.execPath, ['src/index.ts'], {
-    env: {
-      ...process.env,
-      API_KEY: 'key',
-      DATABASE_URL: url,
-      PORT: String(port),
-      PORTFOLIO_DIR: portfolio,
-      LEGACY_DIR: path.join(root, 'legacy'),
-      METRICS_REPORT_TO: '',
-    },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  });
-  for await (const chunk of server.stdout!) if (String(chunk).includes('Listening')) break;
-
+  server = await startServer(database);
+  ({ root, call } = server);
+  portfolio = server.dirs.portfolio;
   createUser('admin', PASSWORD);
 });
 
 after(async () => {
-  server.kill();
+  server.server.kill();
   await db.dropDatabase();
   await client.close();
   await rm(root, { recursive: true, force: true });

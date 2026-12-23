@@ -6,7 +6,8 @@ import type { RequestHandler } from 'express';
 import type { Db } from 'mongodb';
 import { collections, type Visit } from './db.ts';
 
-const SITE_HOST = 'propstgonz.baronette.es'; // a referrer from here is internal navigation
+// A referrer from the site itself is internal navigation
+const siteHost = () => new URL(process.env.SITE_URL || 'https://propstgonz.baronette.es').hostname;
 
 const BOT = /bot|crawl|spider|slurp|curl|wget|python|headless|preview|monitor|uptime|lighthouse|http[-_ ]?client|okhttp|axios|node-fetch|libwww|scrapy|facebookexternalhit/i;
 
@@ -43,7 +44,7 @@ function parseUserAgent(ua: string): { browser: string; os: string } {
 function referrerHost(referrer: string): string {
   try {
     const host = new URL(referrer).hostname.replace(/^www\./, '');
-    return host === SITE_HOST ? '' : host;
+    return host === siteHost() ? '' : host;
   } catch {
     return '';
   }

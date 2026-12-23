@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import express, { type ErrorRequestHandler } from 'express';
 import { adminRouter } from './admin.ts';
 import { login, requireSession } from './auth.ts';
-import { contact } from './contact.ts';
+import { createInbox } from './contact.ts';
 import { collections, createClient, createIndexes, type Project } from './db.ts';
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
@@ -14,6 +14,10 @@ const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
 const { PORTFOLIO_DIR = '/portfolio', LEGACY_DIR = '/legacy' } = process.env;
 // Public address of the bucket folder, for the URL of uploaded images
 const BUCKET_URL = process.env.BUCKET_URL || 'https://bucket.baronette.es';
+// Contact form: where attachments are kept, how much they can take and the link in the notice
+const { MESSAGES_DIR = '/messages' } = process.env;
+const MESSAGES_MAX_BYTES = Number(process.env.MESSAGES_MAX_GB || 30) * 1024 ** 3;
+const SITE_URL = process.env.SITE_URL || 'https://propstgonz.baronette.es';
 
 if (!API_KEY || !DATABASE_URL) {
   const missing = Object.entries({ API_KEY, DATABASE_URL }).filter(([, value]) => !value);
@@ -33,6 +37,8 @@ try {
   console.error('Startup failed:', err);
   process.exit(1);
 }
+
+const inbox = createInbox(db, { dir: MESSAGES_DIR, maxBytes: MESSAGES_MAX_BYTES, siteUrl: SITE_URL });
 
 const app = express();
 app.disable('x-powered-by');
@@ -123,10 +129,11 @@ app.post('/counter', async (_req, res) => {
   res.json({ count: clicks?.count });
 });
 
-app.post('/contact', contact);
+app.post('/contact', inbox.open);
+app.put('/contact/:id/file', inbox.chunk);
 app.post('/login', express.json(), login(db));
 app.post('/visits', express.json(), visit(db));
-app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR, BUCKET_URL));
+app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR, BUCKET_URL, inbox.admin));
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -140,12 +147,14 @@ const onError: ErrorRequestHandler = (err, req, res, _next) => {
   }
   if (err.type === 'entity.too.large') {
     const admin = req.originalUrl === '/admin/upload' ? 'La imagen supera los 10 MB' : 'El contenido es demasiado grande';
-    res.status(400).json({ error: req.originalUrl.startsWith('/admin') ? admin : 'Your file exceeds 25MB' });
+    const form = req.method === 'PUT' ? 'Invalid chunk' : 'Missing or invalid fields';
+    res.status(400).json({ error: req.originalUrl.startsWith('/admin') ? admin : form });
     return;
   }
   console.error(`[${req.method} ${req.path}]`, err);
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  res.status(status).json({ error: status === 500 ? 'Internal error' : 'Bad request' });
+  const failed = req.originalUrl.startsWith('/contact') ? 'Failed to send' : 'Internal error';
+  res.status(status).json({ error: status === 500 ? failed : 'Bad request' });
 };
 app.use(onError);
 
@@ -156,6 +165,7 @@ const server = app.listen(Number(PORT), (err) => {
   }
   console.log(`Listening on port ${PORT}`);
   scheduleReports(db);
+  inbox.scheduleCleanup();
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
