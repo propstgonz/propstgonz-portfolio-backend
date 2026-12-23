@@ -323,7 +323,7 @@
     "faq": [
       {
         "q": "What is this site about?",
-        "a": "This is my personal corner of the internet where I share updates, projects, and thoughts. The original idea was <a href=\"https://baronette.es\" target=\"_blank\" rel=\"noopener noreferrer\">baronette.es</a>, but I decided to make it more personal and more focused on my own (I'm a bit of a narcissist)."
+        "a": "This is my personal corner of the internet where I share updates, projects, and thoughts. The original idea was <a href=\"https://baronette.es\" target=\"_blank\" rel=\"noopener noreferrer\">baronette.es</a>, but I decided to make it more personal and more focused on myself (I'm a bit of a narcissist)."
       },
       {
         "q": "Beyond all roles and memories, who am I at my core?",
@@ -386,7 +386,7 @@
           {
             "label": "Gran Maris",
             "href": "https://discord.gg/Q7zdDHNGGK",
-            "description": "Random Discord server where got friends there 24/7."
+            "description": "Random Discord server where I've got friends 24/7."
           }
         ]
       }
