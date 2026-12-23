@@ -124,6 +124,34 @@ test('no posts folder, or a broken or missing counter: error and no marker', asy
   await noMarker();
 });
 
+test('a post file name that cannot be a slug: error and nothing written', async () => {
+  await write('portfolio/bucket/posts/a/mi post.md', md('Con espacio'));
+  await assert.rejects(migrate(db, dirs), /posts\/a\/mi post\.md/);
+  await nothingWritten();
+});
+
+test('after migrating, the old visit log is still imported; totals are not; broken is a warning', async (t) => {
+  const { visits, visitors } = collections(db);
+  const entry = (path: string) => ({ ip: '203.0.113.7', session: 's', path, timestamp: new Date().toISOString() });
+  const metrics = (log: unknown[], count: number) =>
+    write('legacy/metrics.json', JSON.stringify({ log, perIp: { '203.0.113.7': { count, lastSeen: new Date().toISOString() } } }));
+  const first = entry('/');
+  await metrics([first], 1);
+  await migrate(db, dirs);
+
+  // The old web wrote one more down before being replaced
+  await metrics([first, entry('/blog')], 5);
+  await visitors.deleteMany({});
+  await migrate(db, dirs);
+  assert.equal(await visits.countDocuments(), 2);
+  assert.equal(await visitors.countDocuments(), 0);
+
+  const warn = t.mock.method(console, 'warn', () => {});
+  await write('legacy/metrics.json', '{"log":');
+  await migrate(db, dirs);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /Ignoring the old visit history/);
+});
+
 test('after migrating: deleted projects stay deleted, the counter only goes up', async () => {
   await migrate(db, dirs);
   await projects.deleteOne({ _id: 'winpla' });

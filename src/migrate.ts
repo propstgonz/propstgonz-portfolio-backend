@@ -3,7 +3,7 @@ import { access, copyFile, mkdir, readdir, readFile, rename } from 'node:fs/prom
 import path from 'node:path';
 import type { Db } from 'mongodb';
 import { collections } from './db.ts';
-import { parseFrontmatter, slugFromUrl, writeMarkdownCopy } from './posts.ts';
+import { parseFrontmatter, SLUG, slugFromUrl, writeMarkdownCopy } from './posts.ts';
 import { weekBefore } from './report.ts';
 import { cleanPath } from './visits.ts';
 
@@ -17,16 +17,18 @@ const seed: Seed = JSON.parse(await readFile(new URL('../seed/content.json', imp
 
 // Runs on every start. The content part runs once: settings.migration is written last,
 // and every step can be repeated, so a run cut halfway is simply run again.
+// The counter and the visit log are read on every start, while the old files are there.
 export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: string }): Promise<void> {
   const { content, projects, posts, settings } = collections(db);
   const done = await settings.findOne({ _id: 'migration' });
   // Read and checked before anything is written to Mongo
   const found = done ? [] : await readPosts(db, dirs.portfolioDir);
-  const metrics = done ? undefined : await readMetrics(dirs.legacyDir);
+  const metrics = await readMetrics(dirs.legacyDir, !done);
 
-  // Every start: picks up the clicks made on the old web between the two deploys
+  // Every start: picks up the clicks and visits of the old web between the two deploys
   const count = await readOldCounter(dirs.legacyDir, !done);
   if (count !== undefined) await settings.updateOne({ _id: 'clicks' }, { $max: { count } }, { upsert: true });
+  if (metrics) await importVisits(db, metrics.log);
 
   if (done) return;
 
@@ -39,7 +41,7 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
 
   await importPosts(db, dirs.portfolioDir, found);
   for await (const post of posts.find()) await writeMarkdownCopy(dirs.portfolioDir, post);
-  if (metrics) await importMetrics(db, metrics);
+  if (metrics) await importTotals(db, metrics);
 
   await settings.insertOne({ _id: 'migration', at: new Date() });
   console.log('Migration done');
@@ -97,6 +99,8 @@ async function readPosts(db: Db, portfolioDir: string) {
     }
 
     const slug = slugFromUrl(file);
+    // It names the .md copy: found out later, the migration would be left halfway
+    if (!SLUG.test(slug)) throw new Error(`Rename ${file}: only letters, numbers, - and _ are allowed in its name`);
     if (slugs.has(slug)) throw new Error(`Two posts are called "${slug}": rename one of the files`);
     slugs.add(slug);
 
@@ -151,7 +155,8 @@ type OldMetrics = {
 };
 
 // Writes nothing. It may never have existed; if it is there, it has to be readable
-async function readMetrics(legacyDir: string): Promise<OldMetrics | undefined> {
+// while the migration is pending, and afterwards a broken one is only a warning
+async function readMetrics(legacyDir: string, required: boolean): Promise<OldMetrics | undefined> {
   const file = path.join(legacyDir, 'metrics.json');
   try {
     const data: OldMetrics = JSON.parse(await readFile(file, 'utf8'));
@@ -165,14 +170,16 @@ async function readMetrics(legacyDir: string): Promise<OldMetrics | undefined> {
     return data;
   } catch (err) {
     const { code, message } = err as NodeJS.ErrnoException;
-    if (code !== 'ENOENT') throw new Error(`Cannot read the old visit history ${file}: ${message}`);
-    console.warn(`No old visit history to import: ${file} does not exist`);
+    if (code === 'ENOENT') {
+      if (required) console.warn(`No old visit history to import: ${file} does not exist`);
+      return;
+    }
+    if (required) throw new Error(`Cannot read the old visit history ${file}: ${message}`);
+    console.warn(`Ignoring the old visit history ${file}: ${message}`);
   }
 }
 
-async function importMetrics(db: Db, { log, perIp, previous, lastReportAt }: OldMetrics): Promise<void> {
-  const { visits, visitors, weeks } = collections(db);
-
+async function importVisits(db: Db, log: OldVisit[]): Promise<void> {
   const newVisits = log.map(({ timestamp, ip, path: page, referrer, browser, os, session }) => {
     // Same entry, same _id: running this again adds nothing
     const _id = createHash('sha256').update([timestamp, ip, page, session].join('\n')).digest('hex');
@@ -188,7 +195,14 @@ async function importMetrics(db: Db, { log, perIp, previous, lastReportAt }: Old
     };
     return { updateOne: { filter: { _id }, update: { $setOnInsert: doc }, upsert: true } };
   });
-  if (newVisits.length) await visits.bulkWrite(newVisits);
+  if (!newVisits.length) return;
+  const { upsertedCount } = await collections(db).visits.bulkWrite(newVisits);
+  if (upsertedCount) console.log(`Imported ${upsertedCount} visits from the old web`);
+}
+
+// Only during the migration: afterwards these numbers belong to the backend
+async function importTotals(db: Db, { perIp, previous, lastReportAt }: OldMetrics): Promise<void> {
+  const { visitors, weeks } = collections(db);
 
   for (const [ip, { count, firstSeen, lastSeen }] of Object.entries(perIp)) {
     const doc = { count, firstSeen: firstSeen ? new Date(firstSeen) : undefined, lastSeen: new Date(lastSeen) };
@@ -201,5 +215,5 @@ async function importMetrics(db: Db, { log, perIp, previous, lastReportAt }: Old
     const _id = await weekBefore(db, sentAt);
     await weeks.updateOne({ _id }, { $setOnInsert: { views, visitors: ips, sentAt } }, { upsert: true });
   }
-  console.log(`Imported ${log.length} visits and ${Object.keys(perIp).length} IPs from the old web`);
+  console.log(`Imported ${Object.keys(perIp).length} IPs from the old web`);
 }
