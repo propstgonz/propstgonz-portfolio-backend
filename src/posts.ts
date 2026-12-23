@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Post } from './db.ts';
+import type { Post, Project } from './db.ts';
 
 // parseFrontmatter, extractExcerpt and slugFromUrl behave like the ones in the web (src/lib)
 
@@ -109,12 +109,25 @@ export function toMarkdown(post: Post): string {
   ].join('\n');
 }
 
+export function projectMarkdown({ _id, order, doc, ...card }: Project): string {
+  // A JSON value is also valid YAML, lists included
+  const lines = Object.entries(card).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+  return ['---', ...lines, '---', doc ?? ''].join('\n');
+}
+
+export const SLUG = /^[\p{L}\p{M}\p{N}_-]+$/u;
+
+// Path of a .md in PORTFOLIO_DIR. The slug becomes a file name: nothing that could leave the folder
+export function markdownPath(portfolioDir: string, folder: 'blog' | 'projects' | 'papelera', name: string): string {
+  if (!SLUG.test(name)) throw new Error(`"${name}" cannot be used as a file name (only letters, numbers, - and _)`);
+  return path.join(portfolioDir, folder, `${name}.md`);
+}
+
+export async function writeMarkdown(file: string, text: string): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, text);
+}
+
 export async function writeMarkdownCopy(portfolioDir: string, post: Post): Promise<void> {
-  // The slug becomes a file name: nothing that could leave the folder
-  if (!/^[\p{L}\p{M}\p{N}_-]+$/u.test(post._id)) {
-    throw new Error(`"${post._id}" cannot be used as a file name (only letters, numbers, - and _)`);
-  }
-  const dir = path.join(portfolioDir, 'blog');
-  await mkdir(dir, { recursive: true });
-  await writeFile(path.join(dir, `${post._id}.md`), toMarkdown(post));
+  await writeMarkdown(markdownPath(portfolioDir, 'blog', post._id), toMarkdown(post));
 }

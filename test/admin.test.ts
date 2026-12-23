@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -131,4 +131,72 @@ test('a new password replaces the user and closes the sessions', async () => {
   assert.equal((await login('admin', PASSWORD, '203.0.113.6')).status, 401);
   assert.equal((await login('otro', 'otra contraseña larga', '203.0.113.6')).status, 200);
   createUser('admin', PASSWORD);
+});
+
+const signIn = async (ip: string) => ({ 'x-session': (await login('admin', PASSWORD, ip)).body.token });
+const read = (file: string) => readFile(path.join(portfolio, file), 'utf8');
+const trash = () => readdir(path.join(portfolio, 'papelera')).catch(() => []);
+
+test('content: saving a whole section shows up in the public API, hidden entries do not', async () => {
+  const headers = await signIn('203.0.113.7');
+  const value = [{ q: 'una', a: 'sí' }, { q: 'oculta', a: 'no', hidden: true }];
+  assert.equal((await call('PUT', '/admin/content/faq', { headers, body: { value } })).status, 200);
+  assert.deepEqual((await call('GET', '/content')).body.faq, [value[0]]);
+  assert.deepEqual((await call('GET', '/admin/content', { headers })).body.faq, value);
+
+  const bad = await call('PUT', '/admin/content/faq', { headers, body: { value: [{ q: 'x' }] } });
+  assert.deepEqual(bad.body, { error: 'Preguntas frecuentes, elemento 1, campo «Respuesta»: es obligatorio' });
+  assert.equal((await call('PUT', '/admin/content/posts', { headers, body: { value: [] } })).status, 404);
+});
+
+test('posts and projects: create, edit, delete with a copy in the trash', async () => {
+  const headers = await signIn('203.0.113.8');
+  const post = { slug: 'nueva', title: 'Nueva', body: 'primera versión' };
+
+  assert.equal((await call('POST', '/admin/posts', { headers, body: { ...post, slug: '../x' } })).status, 400);
+  assert.deepEqual((await call('POST', '/admin/posts', { headers, body: post })).body, { ok: true });
+  assert.equal((await call('POST', '/admin/posts', { headers, body: post })).status, 409);
+  assert.match(await read('blog/nueva.md'), /primera versión/);
+
+  const renamed = await call('PUT', '/admin/posts/nueva', { headers, body: { ...post, slug: 'otra' } });
+  assert.equal(renamed.status, 400);
+  await call('PUT', '/admin/posts/nueva', { headers, body: { ...post, body: 'segunda versión' } });
+  assert.equal((await call('GET', '/posts/nueva')).body.body, 'segunda versión');
+  assert.match(await read('blog/nueva.md'), /segunda versión/);
+
+  // No trash, no delete
+  await writeFile(path.join(portfolio, 'papelera'), 'a file where the folder goes');
+  assert.equal((await call('DELETE', '/admin/posts/nueva', { headers })).status, 500);
+  assert.equal((await call('GET', '/posts/nueva')).status, 200);
+  await rm(path.join(portfolio, 'papelera'));
+
+  assert.equal((await call('DELETE', '/admin/posts/nueva', { headers })).status, 200);
+  assert.equal((await call('GET', '/posts/nueva')).status, 404);
+  await assert.rejects(read('blog/nueva.md'));
+  const [copy] = await trash();
+  assert.match(copy, /^blog-nueva-.*\.md$/);
+  assert.match(await read(`papelera/${copy}`), /segunda versión/);
+});
+
+test('project documentation and order', async () => {
+  const headers = await signIn('203.0.113.9');
+  const project = { slug: 'p', name: 'P', tagline: 't', description: 'd', highlights: ['h'], stack: ['s'], doc: '# Manual' };
+  await call('POST', '/admin/projects', { headers, body: project });
+  assert.match(await read('projects/p.md'), /highlights: \["h"\][\s\S]*# Manual/);
+
+  const list = (await call('GET', '/projects')).body;
+  assert.equal(list.at(-1).slug, 'p');
+  assert.deepEqual([list.at(-1).hasDoc, 'doc' in list.at(-1), list[0].hasDoc], [true, false, false]);
+  assert.equal((await call('GET', '/projects/p')).body.doc, '# Manual');
+
+  const slugs = list.map((item: { slug: string }) => item.slug).reverse();
+  assert.equal((await call('PUT', '/admin/projects-order', { headers, body: { slugs: slugs.slice(1) } })).status, 400);
+  assert.equal((await call('PUT', '/admin/projects-order', { headers, body: { slugs } })).status, 200);
+  assert.equal((await call('GET', '/projects')).body[0].slug, 'p');
+
+  // Without doc (and as a draft) its copy goes to the trash, and the public API hides it
+  await call('PUT', '/admin/projects/p', { headers, body: { ...project, doc: '', draft: true } });
+  await assert.rejects(read('projects/p.md'));
+  assert.ok((await trash()).some((name) => name.startsWith('projects-p-')));
+  assert.equal((await call('GET', '/projects/p')).status, 404);
 });

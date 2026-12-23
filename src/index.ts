@@ -3,9 +3,10 @@ import express, { type ErrorRequestHandler } from 'express';
 import { adminRouter } from './admin.ts';
 import { login, requireSession } from './auth.ts';
 import { contact } from './contact.ts';
-import { collections, createClient, createIndexes } from './db.ts';
+import { collections, createClient, createIndexes, type Project } from './db.ts';
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
+import { Invalid } from './schema.ts';
 
 const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
 const { PORTFOLIO_DIR = '/portfolio', LEGACY_DIR = '/legacy' } = process.env;
@@ -62,9 +63,23 @@ app.get('/content', async (_req, res) => {
   res.json(Object.fromEntries(sections.map(({ _id, value }) => [_id, visible(value)])));
 });
 
+// The list leaves the full documentation out: it is only sent one project at a time
+const card = ({ _id, order, draft, doc, ...fields }: Project) => ({ slug: _id, ...fields, hasDoc: Boolean(doc) });
+// Empty fields are not stored, but the web expects both url and alt
+const withAlt = (image?: { url: string; alt: string }) => image && { url: image.url ?? '', alt: image.alt ?? '' };
+
 app.get('/projects', async (_req, res) => {
   const list = await projects.find({ draft: { $ne: true } }).sort({ order: 1 }).toArray();
-  res.json(list.map(({ _id, order, draft, ...fields }) => ({ slug: _id, ...fields })));
+  res.json(list.map(card));
+});
+
+app.get('/projects/:slug', async (req, res) => {
+  const project = await projects.findOne({ _id: req.params.slug, draft: { $ne: true } });
+  if (!project) {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
+  res.json({ ...card(project), doc: project.doc });
 });
 
 app.get('/posts', async (_req, res) => {
@@ -75,7 +90,7 @@ app.get('/posts', async (_req, res) => {
       title: post.title,
       description: describe(post),
       pubDate: post.pubDate,
-      image: post.image,
+      image: withAlt(post.image),
     })),
   );
 });
@@ -87,7 +102,7 @@ app.get('/posts/:slug', async (req, res) => {
     return;
   }
   const { _id, title, pubDate, author, image, body } = post;
-  res.json({ slug: _id, title, pubDate, author, description: describe(post), image, body });
+  res.json({ slug: _id, title, pubDate, author, description: describe(post), image: withAlt(image), body });
 });
 
 app.get('/counter', async (_req, res) => {
@@ -106,7 +121,7 @@ app.post('/counter', async (_req, res) => {
 
 app.post('/contact', contact);
 app.post('/login', express.json(), login(db));
-app.use('/admin', requireSession(db), adminRouter(db));
+app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR));
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -114,8 +129,13 @@ app.use((_req, res) => {
 
 // The detail goes to the log, never to the client
 const onError: ErrorRequestHandler = (err, req, res, _next) => {
+  if (err instanceof Invalid) {
+    res.status(400).json({ error: err.message });
+    return;
+  }
   if (err.type === 'entity.too.large') {
-    res.status(400).json({ error: 'Your file exceeds 25MB' });
+    const admin = req.originalUrl.startsWith('/admin');
+    res.status(400).json({ error: admin ? 'El contenido es demasiado grande' : 'Your file exceeds 25MB' });
     return;
   }
   console.error(`[${req.method} ${req.path}]`, err);
