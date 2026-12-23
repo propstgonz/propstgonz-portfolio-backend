@@ -2,7 +2,7 @@
 
 Backend del portfolio. Es el único que habla con MongoDB: sirve el contenido, los proyectos,
 el blog y el contador, permite editarlos desde el panel, registra las visitas, envía el reporte
-semanal y los correos del formulario de contacto. La web lo llama por la red interna de Docker
+semanal y guarda los mensajes del formulario de contacto. La web lo llama por la red interna de Docker
 con una clave compartida; no se publica ningún puerto.
 
 Express + MongoDB, en TypeScript que Node 24 ejecuta directamente (no hay compilación).
@@ -27,9 +27,12 @@ Los tests **borran** la base que usan: por defecto
 | `API_KEY` | Obligatoria. Clave que la web manda en `x-api-key` |
 | `DATABASE_URL` | Obligatoria. MongoDB; la ruta de la URL es el nombre de la base |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Servidor de correo |
-| `CONTACT_TO` | Dónde llegan los mensajes del formulario |
+| `CONTACT_TO` | Dónde llega el aviso de un mensaje nuevo |
 | `METRICS_REPORT_TO` | Dónde llega el reporte semanal (vacío: no se envía, los totales se guardan igual) |
 | `BUCKET_URL` | Dirección pública de `bucket/` (`https://bucket.baronette.es`) |
+| `SITE_URL` | Dirección de la web (`https://propstgonz.baronette.es`): enlace del aviso y procedencia interna |
+| `MESSAGES_DIR` | Carpeta de los adjuntos (`/messages`) |
+| `MESSAGES_MAX_GB` | Lo que pueden ocupar todos los adjuntos juntos (30) |
 | `PORT` | Puerto (3000) |
 | `PORTFOLIO_DIR` | Carpeta con `bucket/`, `blog/`, `projects/` y `papelera/` (`/portfolio`) |
 | `LEGACY_DIR` | Carpeta del `counter.json` y `metrics.json` antiguos (`/legacy`) |
@@ -58,7 +61,8 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | `GET /posts/:slug` | Un post con su markdown (distingue mayúsculas) |
 | `GET /counter` | `{count}` |
 | `POST /counter` | Suma 1 y devuelve `{count}` |
-| `POST /contact` | Multipart: `name`, `email`, `message`, `file` opcional (25 MB). Cabecera `x-client-ip`: máximo 3 mensajes cada 10 minutos por IP |
+| `POST /contact` | `{name, email, message, file?: {name, size}}` y cabecera `x-client-ip` → 201 `{id, uploadToken?}`. Máximo 3 mensajes cada 10 minutos por IP |
+| `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca |
 
 | `POST /visits` | `{ip, path, lan, consent, userAgent, referrer, session}` → 204 |
 | `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
@@ -83,6 +87,29 @@ Los errores salen en español, listos para enseñarlos.
 
 Al guardar un post o un proyecto con documentación se escribe su copia `.md` en `blog/` o
 `projects/`. Si la base guarda pero el fichero falla, responde 200 con `warning`.
+
+## Mensajes de contacto
+
+Se guardan en el servidor (colección `messages`, sin la IP) y se leen en el panel. Al correo
+solo llega un aviso, sin el texto. El adjunto se sube en trozos, hasta 3 GB.
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /admin/messages` | `{messages, used, max}`, del más nuevo al más viejo |
+| `PUT /admin/messages/:id` | `{read}` |
+| `DELETE /admin/messages/:id` | Borra el mensaje y su fichero **sin papelera**, para liberar espacio |
+| `GET /admin/messages/:id/file` | Descarga (admite `Range`) |
+
+Para no llenar el disco: todos los adjuntos juntos no pasan de `MESSAGES_MAX_GB`, contando las
+subidas en marcha, y siempre quedan 10 GB libres (si no, 507; sin fichero siempre se acepta).
+Las subidas abandonadas se borran a las 2 horas.
+
+Antes del primer despliegue hay que crear la carpeta en el servidor:
+
+```sh
+sudo mkdir -p /media/raid/database/portfolio-messages
+sudo chown 1000:1000 /media/raid/database/portfolio-messages
+```
 
 ## Visitas y reporte
 

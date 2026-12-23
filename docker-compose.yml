@@ -11,11 +11,18 @@ services:
       PORT: 3000
       PORTFOLIO_DIR: /portfolio
       LEGACY_DIR: /legacy
+      MESSAGES_DIR: /messages
     volumes:
       # create_host_path false: a missing folder is an error, not a new empty one
       - type: bind
         source: /home/propstgonz/portfolio
         target: /portfolio
+        bind:
+          create_host_path: false
+      # Attachments of the contact form. The folder must exist and belong to uid 1000
+      - type: bind
+        source: /media/raid/database/portfolio-messages
+        target: /messages
         bind:
           create_host_path: false
       # Old click counter and visit history, only read
