@@ -132,7 +132,8 @@ se guarda nunca. Todo se borra al año.
 El lunes a partir de las 08:00 (hora de Madrid) se envía el reporte de la semana anterior, y de
 cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si el correo de una
 semana falla, se siguen enviando las demás y esa se reintenta cada 10 minutos. Las semanas
-perdidas con el servidor apagado se recuperan. De las semanas que terminaron antes de la migración\nno se envía ni se guarda nada: el primer reporte llega el lunes siguiente al despliegue.
+perdidas con el servidor apagado se recuperan. De las semanas que terminaron antes de la migración
+no se envía ni se guarda nada: el primer reporte llega el lunes siguiente al despliegue.
 
 ## Migración
 
@@ -156,5 +157,6 @@ corta a medias, la migración se repite en el siguiente arranque sin duplicar ni
 
 Aparte, en **cada** arranque, para recoger lo que la web antigua apunte entre los dos despliegues:
 si existe `counter.json` el contador sube hasta ese valor (nunca baja), y si existe `metrics.json`
-se importan las visitas que falten. Después de migrar, cada visita humana nueva suma además en los\ntotales de su IP; los de `metrics.json` (por IP y del último reporte) solo se leen en la migración.
+se importan las visitas que falten. Después de migrar, cada visita humana nueva suma además en los
+totales de su IP; los de `metrics.json` (por IP y del último reporte) solo se leen en la migración.
 Un fichero corrupto después de migrar solo da un aviso.
