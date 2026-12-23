@@ -54,7 +54,7 @@ export const schema: Record<string, Section> = {
     required('icon', 'Icono', 'image'),
     field('external', 'Abrir en otra pestaña', 'checkbox'),
   ]),
-  rigs: list('Equipos', 'name', [
+  rigs: list('Rigs', 'name', [
     required('id', 'Identificador'),
     required('name', 'Nombre'),
     required('os', 'Sistema'),
@@ -64,17 +64,17 @@ export const schema: Record<string, Section> = {
       fields: [required('label', 'Dato'), required('value', 'Valor', 'text', { max: 500 })],
     }),
   ]),
-  tools: list('Herramientas', 'name', [
+  tools: list('Stack', 'name', [
     required('name', 'Nombre'),
     required('icon', 'Icono', 'image'),
     field('href', 'Enlace', 'url'),
   ]),
-  faq: list('Preguntas frecuentes', 'q', [
+  faq: list('FAQ', 'q', [
     required('q', 'Pregunta', 'text', { max: 500 }),
     required('a', 'Respuesta', 'markdown'),
     field('hidden', 'Oculta', 'checkbox'),
   ]),
-  links: list('Enlaces', 'name', [
+  links: list('Links', 'name', [
     required('name', 'Nombre del grupo'),
     required('items', 'Enlaces', 'list', {
       fields: [
@@ -84,7 +84,7 @@ export const schema: Record<string, Section> = {
       ],
     }),
   ]),
-  logs: list('Registro', 'date', [required('date', 'Fecha', 'date'), required('message', 'Mensaje', 'textarea')]),
+  logs: list('Changelog', 'date', [required('date', 'Fecha', 'date'), required('message', 'Mensaje', 'textarea')]),
   projects: list('Proyectos', 'name', [
     required('slug', 'Identificador en la URL', 'text', { max: 80, help: 'Letras, números, - y _. No se puede cambiar' }),
     required('name', 'Nombre'),

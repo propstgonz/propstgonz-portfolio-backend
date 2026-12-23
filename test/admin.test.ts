@@ -105,7 +105,7 @@ test('content: saving a whole section shows up in the public API, hidden entries
   assert.deepEqual((await call('GET', '/admin/content', { headers })).body.faq, value);
 
   const bad = await call('PUT', '/admin/content/faq', { headers, body: { value: [{ q: 'x' }] } });
-  assert.deepEqual(bad.body, { error: 'Preguntas frecuentes, elemento 1, campo «Respuesta»: es obligatorio' });
+  assert.deepEqual(bad.body, { error: 'FAQ, elemento 1, campo «Respuesta»: es obligatorio' });
   assert.equal((await call('PUT', '/admin/content/posts', { headers, body: { value: [] } })).status, 404);
 });
 
