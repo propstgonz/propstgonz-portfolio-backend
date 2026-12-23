@@ -80,8 +80,7 @@ async function buildWeek(db: Db, { start, end, id, previous }: Bounds) {
   const consented = humans.filter((visit) => visit.browser);
   const agent = (visit: Visit) => `${visit.browser} / ${visit.os}`;
 
-  const byIp = new Map<string, Visit[]>();
-  for (const visit of humans) byIp.set(visit.ip, [...(byIp.get(visit.ip) ?? []), visit]);
+  const byIp: Map<string, Visit[]> = Map.groupBy(humans, (visit) => visit.ip);
   const known = await visitors.find({ _id: { $in: [...byIp.keys()] } }).toArray();
   const info = new Map(known.map((visitor) => [visitor._id, visitor]));
   const pages = count(humans.map((visit) => visit.path));
@@ -195,25 +194,29 @@ function render(range: string, tables: Table[]): Pick<SendMailOptions, 'text' | 
 const sendMail = (message: SendMailOptions) => mailer().sendMail(message);
 
 // Sends what is due and saves its totals. A week is only saved after its mail went out,
-// so a failed one is tried again on the next check
+// so a failed one is tried again on the next check, without holding back the others
 export async function sendReports(db: Db, now = new Date(), send: (message: SendMailOptions) => Promise<unknown> = sendMail) {
   const { weeks } = collections(db);
   const due = await dueWeeks(db, now);
   const done = new Set((await weeks.find({ _id: { $in: due.map((week) => week.id) } }).toArray()).map((week) => week._id));
 
   for (const bounds of due.filter((week) => !done.has(week.id))) {
-    const { week, range, tables } = await buildWeek(db, bounds);
-    const to = process.env.METRICS_REPORT_TO;
-    if (to) {
-      await send({
-        from: process.env.SMTP_USER,
-        to,
-        subject: `propstgonz.baronette.es - visitas de la semana del ${week._id}`,
-        ...render(range, tables),
-      });
-      week.sentAt = now;
+    try {
+      const { week, range, tables } = await buildWeek(db, bounds);
+      const to = process.env.METRICS_REPORT_TO;
+      if (to) {
+        await send({
+          from: process.env.SMTP_USER,
+          to,
+          subject: `propstgonz.baronette.es - visitas de la semana del ${week._id}`,
+          ...render(range, tables),
+        });
+        week.sentAt = now;
+      }
+      await weeks.insertOne(week);
+    } catch (err) {
+      console.error(`[report] week ${bounds.id}`, err);
     }
-    await weeks.insertOne(week);
   }
 }
 

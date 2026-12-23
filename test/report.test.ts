@@ -53,16 +53,32 @@ test('Monday 07:59 no, 08:00 yes, only once; full IPs and escaped HTML', async (
   assert.ok(week?.sentAt && !JSON.stringify(week).includes('203.0.113.7'));
 });
 
-test('a mail that fails is tried again; missed weeks are recovered in order', async () => {
+test('a week that fails is logged and tried again, without holding back the others', async (t) => {
+  const errors = t.mock.method(console, 'error', () => {});
   await add('2026-12-01T10:00:00Z', '203.0.113.7');
   await add('2026-12-15T10:00:00Z', '203.0.113.7');
   const monday = new Date('2026-12-21T09:00:00Z');
 
-  await assert.rejects(sendReports(db, monday, async () => Promise.reject(new Error('SMTP down'))));
-  assert.equal(await weeks.countDocuments(), 0);
+  await sendReports(db, monday, async (mail) => {
+    if (mail.subject?.endsWith('2026-11-30')) throw new Error('too big');
+    await send(mail);
+  });
+  assert.equal(errors.mock.callCount(), 1);
+  assert.deepEqual((await weeks.find().toArray()).map((w) => w._id), ['2026-12-14']);
 
   await sendReports(db, monday, send);
-  assert.deepEqual(mails.map((mail) => mail.subject?.slice(-10)), ['2026-11-30', '2026-12-14']);
+  assert.deepEqual(mails.map((mail) => mail.subject?.slice(-10)), ['2026-12-14', '2026-11-30']);
+});
+
+test('100,000 visits from one IP are grouped without copying the list each time', async () => {
+  const at = new Date('2026-12-15T10:00:00Z');
+  const visit = { at, ip: '203.0.113.7', path: '/', kind: 'human' as const };
+  await visits.insertMany(Array.from({ length: 100_000 }, () => ({ ...visit })));
+  const start = Date.now();
+  await sendReports(db, new Date('2026-12-21T09:00:00Z'), send);
+  const took = Date.now() - start;
+  assert.ok(took < 8000, `${took} ms`);
+  console.log(`report of 100,000 visits: ${took} ms`);
 });
 
 test('without METRICS_REPORT_TO nothing is sent but the totals are saved', async () => {
