@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { readdir, rm, truncate, utimes, writeFile } from 'node:fs/promises';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
@@ -175,6 +175,19 @@ test('the token is checked before the body; one chunk at a time per message', as
   slow.socket.destroy(); // once it is gone, the next one gets in
   await wait(200);
   assert.equal((await put(id, uploadToken, 0, Buffer.from('abc'))).status, 200);
+  await clearFiles();
+});
+
+test('a file shorter than what Mongo says is not padded: the upload goes back', async () => {
+  const data = Buffer.from('abcdefghi');
+  const { id, uploadToken } = (await open({ ...form, file: { name: 'x', size: 9 } })).body;
+  await put(id, uploadToken, 0, data.subarray(0, 6));
+  await truncate(path.join(dir, id), 2); // as after a power cut
+  const short = await put(id, uploadToken, 6, data.subarray(6));
+  assert.deepEqual([short.status, short.body.received], [409, 2]);
+  assert.deepEqual((await put(id, uploadToken, 2, data.subarray(2))).body, { received: 9, done: true });
+  const file = await call('GET', `/admin/messages/${id}/file`, { headers: session });
+  assert.equal(file.body.toString(), 'abcdefghi');
   await clearFiles();
 });
 

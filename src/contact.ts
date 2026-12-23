@@ -202,6 +202,14 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
         return;
       }
       const { _id, file, complete, received = 0 } = found;
+      const target = path.join(dir, _id);
+      // A power cut can leave the file shorter than Mongo says: go back, never pad it with zeros
+      const onDisk = complete ? received : (await stat(target)).size;
+      if (onDisk < received) {
+        await messages.updateOne({ _id }, { $set: { received: onDisk } });
+        res.status(409).json({ error: 'Unexpected offset', received: onDisk });
+        return;
+      }
       // The browser carries on from `received`; equal to the size means there is nothing left
       if (complete || offset !== String(received)) {
         res.status(409).json({ error: 'Unexpected offset', received });
@@ -217,7 +225,6 @@ export function createInbox(db: Db, { dir, maxBytes, siteUrl }: InboxOptions) {
         return;
       }
       // Anything after `received` is left from a chunk that was not finished: dropped
-      const target = path.join(dir, _id);
       await truncate(target, received);
       await appendFile(target, data);
       const total = received + data.length;
