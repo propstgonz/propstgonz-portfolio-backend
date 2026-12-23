@@ -4,10 +4,34 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: propstgonz-backend:latest
     env_file:
       - .env
-    ports:
-      - '3742:3000'
+    environment:
+      PORT: 3000
+      PORTFOLIO_DIR: /portfolio
+      LEGACY_DIR: /legacy
+      MESSAGES_DIR: /messages
+    volumes:
+      # create_host_path false: a missing folder is an error, not a new empty one
+      - type: bind
+        source: /home/propstgonz/portfolio
+        target: /portfolio
+        bind:
+          create_host_path: false
+      # Attachments of the contact form. The folder must exist and belong to uid 1000
+      - type: bind
+        source: /media/raid/database/portfolio-messages
+        target: /messages
+        bind:
+          create_host_path: false
+      # Old click counter and visit history, only read
+      - type: bind
+        source: /media/raid/database/portfolio-counter
+        target: /legacy
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
     networks:
       - traefik-net
@@ -19,12 +43,18 @@ services:
     container_name: propstgonz-blogposts-bucket
     restart: unless-stopped
     volumes:
-      - /home/propstgonz/blog:/usr/share/nginx/html:ro
+      - type: bind
+        source: /home/propstgonz/portfolio/bucket
+        target: /usr/share/nginx/html
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - traefik-net
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bucket.rule=Host(`bucket.baronette.es`)"
+      # The old posts are .md files here, drafts included: only the images are public
+      - "traefik.http.routers.bucket.rule=Host(`bucket.baronette.es`) && !PathRegexp(`(?i)[.]md$$`)"
       - "traefik.http.routers.bucket.entrypoints=websecure"
       - "traefik.http.routers.bucket.tls=true"
       - "traefik.http.services.bucket.loadbalancer.server.port=80"
@@ -32,5 +62,3 @@ services:
 networks:
   traefik-net:
     external: true
-
-

@@ -1,0 +1,628 @@
+{
+  "content": {
+    "about": {
+      "name": "propstgonz",
+      "role": "IT student · Galicia",
+      "tagline": "~/about — probably overthinking something right now",
+      "bio": "I break things. I build things. Sometimes they work. Geeky, curious, and always building something probably broken.",
+      "philosophy": "Life is not about seeking comfort or certainty, but about embracing the chaos within and around us. True strength arises when we confront our deepest fears and contradictions, transforming them into fuel for growth.",
+      "typewriter": [
+        "I break things. I build things. Sometimes they work.",
+        "This site is more personal than professional, for some reason...",
+        "I use Arch, btw.",
+        "Warning: prolonged exposure may cause existential dread.",
+        "Error 404: motivation not found.",
+        "Not all who wander are lost, but you definitely are.",
+        "If you're reading this, you should probably be working.",
+        "You've reached the end of the internet. Please turn back.",
+        "Have you tried turning it off and back on again?",
+        "Life is a series of bugs and patches. Embrace the chaos.",
+        "Well, this is awkward. I have nothing else to say.",
+        "I lied. There is more to say, but it's probably not worth your time.",
+        "Why are you wasting your time reading this? Go outside. Seriously.",
+        "If you can read this, you're probably procrastinating. Good job.",
+        "This is a test. If this were a real message, you'd be in trouble.",
+        "I have no idea what I'm doing, but I'm doing it anyway.",
+        "I'm not lazy, I'm just conserving energy for more important things.",
+        "If you're looking for answers, you've come to the wrong place.",
+        "This is a placeholder message. Please ignore it.",
+        "I'm not sure what I'm doing, but I'm doing it with style.",
+        "I wanna be a pirate, but the life obligates me to be a IT dumbass, so I guess I'll settle for being a digital buccaneer.",
+        "Ok, you been warned. Go outside.",
+        "You win! I don't have anything else to say. Seriously. Congratulations! You wasted your time."
+      ]
+    },
+    "tags": [
+      {
+        "label": "IT student",
+        "color": "amber"
+      },
+      {
+        "label": "Galicia, ES",
+        "color": "cyan"
+      }
+    ],
+    "socials": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/propstgonz",
+        "icon": "/icons/svg/github.svg",
+        "external": true
+      },
+      {
+        "label": "LinkedIn",
+        "href": "https://www.linkedin.com/in/propstgonz/",
+        "icon": "/icons/svg/linkedin.svg",
+        "external": true
+      },
+      {
+        "label": "Discord",
+        "href": "https://discord.com/users/1000141861333258393",
+        "icon": "/icons/svg/discord.svg",
+        "external": true
+      },
+      {
+        "label": "Instagram",
+        "href": "https://www.instagram.com/propstgonz/",
+        "icon": "/icons/svg/instagram.svg",
+        "external": true
+      },
+      {
+        "label": "propstgonz@baronette.es",
+        "href": "mailto:propstgonz@baronette.es",
+        "icon": "/icons/svg/email.svg",
+        "external": false
+      }
+    ],
+    "rigs": [
+      {
+        "id": "main-pc",
+        "name": "Propstgonz@B650",
+        "os": "Windows 11 Pro",
+        "role": "Daily driver / Gaming",
+        "color": "#3B82F6",
+        "specs": [
+          {
+            "label": "Host",
+            "value": "Gigabyte B650 EAGLE"
+          },
+          {
+            "label": "CPU",
+            "value": "AMD Ryzen 5 7600X @ 4.69GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "AMD Radeon RX 7700 XT"
+          },
+          {
+            "label": "RAM",
+            "value": "32 GB DDR5 6000 MT/s"
+          },
+          {
+            "label": "Disk",
+            "value": "1 TB NVMe SSD + 1 TB SSD + 2 TB HDD"
+          },
+          {
+            "label": "Kernel",
+            "value": "10.0.26200.0"
+          },
+          {
+            "label": "Packages",
+            "value": "16 (choco)"
+          },
+          {
+            "label": "Shell",
+            "value": "PowerShell 5.1.26100.8875"
+          },
+          {
+            "label": "Terminal",
+            "value": "Windows Terminal"
+          },
+          {
+            "label": "Resolution",
+            "value": "1920×1080 + 1920×1080 + 2560×1440"
+          }
+        ]
+      },
+      {
+        "id": "laptop",
+        "name": "propstgonz@E5470",
+        "os": "Arch Linux",
+        "role": "Portable workstation",
+        "color": "#38BDF8",
+        "specs": [
+          {
+            "label": "Model",
+            "value": "Dell Latitude E5470"
+          },
+          {
+            "label": "CPU",
+            "value": "Intel Core i5-6300U @ 3.00GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "Intel HD Graphics 520 @ 1.00GHz"
+          },
+          {
+            "label": "RAM",
+            "value": "8 GB DDR4"
+          },
+          {
+            "label": "Disk",
+            "value": "250 GB SSD"
+          },
+          {
+            "label": "Kernel",
+            "value": "7.1.5-arch1-2"
+          },
+          {
+            "label": "Packages",
+            "value": "8 (flatpak), 830 (pacman)"
+          },
+          {
+            "label": "Desktop",
+            "value": "GNOME 50.3 — Mutter (Wayland)"
+          },
+          {
+            "label": "Shell",
+            "value": "bash 5.3.15"
+          },
+          {
+            "label": "Terminal",
+            "value": "GNOME Console 50.0"
+          },
+          {
+            "label": "Resolution",
+            "value": "1366×768"
+          }
+        ]
+      },
+      {
+        "id": "server",
+        "name": "propstgonz@homelab",
+        "os": "Ubuntu 26.04 Server LTS (Resolute Raccoon)",
+        "role": "Homelab / Self-hosting",
+        "color": "#E95420",
+        "specs": [
+          {
+            "label": "Host",
+            "value": "JINGSHA X79SE PLUS"
+          },
+          {
+            "label": "CPU",
+            "value": "Intel Xeon E5-2660 v2 (10C/20T) @ 3.00GHz"
+          },
+          {
+            "label": "GPU",
+            "value": "NVIDIA GeForce GTX 750"
+          },
+          {
+            "label": "RAM",
+            "value": "32 GB DDR3 ECC"
+          },
+          {
+            "label": "Storage",
+            "value": "447 GB SSD · 931 GB RAID 1 (btrfs)"
+          },
+          {
+            "label": "Packages",
+            "value": "1412 (dpkg), 3 (snap)"
+          },
+          {
+            "label": "Shell",
+            "value": "bash 5.3.9"
+          },
+          {
+            "label": "Terminal",
+            "value": "/dev/pts/1"
+          },
+          {
+            "label": "Stack",
+            "value": "Docker · Traefik · Jenkins · Vaultwarden · Grafana · Prometheus · Mailserver · Game servers · Discord utils · VPN · +More stuff"
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "name": "GNU/Linux bash",
+        "icon": "/icons/stack/Tux-logo.png"
+      },
+      {
+        "name": "Debian / Ubuntu / Arch",
+        "icon": "/icons/stack/servers.svg"
+      },
+      {
+        "name": "Windows Server",
+        "icon": "/icons/stack/windows-server-icon.png"
+      },
+      {
+        "name": "PowerShell",
+        "icon": "/icons/stack/powershell.png"
+      },
+      {
+        "name": "Hardware diagnostics",
+        "icon": "/icons/stack/hardware.svg"
+      },
+      {
+        "name": "Cisco IOS",
+        "icon": "/icons/stack/cisco.svg",
+        "href": "https://www.cisco.com/c/en/us/products/ios-nx-os-software/index.html"
+      },
+      {
+        "name": "DNS records",
+        "icon": "/icons/stack/dns-icon.png"
+      },
+      {
+        "name": "Nginx",
+        "icon": "/icons/stack/nginx-icon.png",
+        "href": "https://nginx.org"
+      },
+      {
+        "name": "Apache",
+        "icon": "/icons/stack/apache-logo.png"
+      },
+      {
+        "name": "Postfix & Dovecot",
+        "icon": "/icons/stack/postfix.png"
+      },
+      {
+        "name": "FileZilla",
+        "icon": "/icons/stack/FileZilla-icon.png"
+      },
+      {
+        "name": "DBeaver",
+        "icon": "/icons/stack/dbeaver.svg",
+        "href": "https://dbeaver.io"
+      },
+      {
+        "name": "Docker",
+        "icon": "/icons/stack/docker-logo.png",
+        "href": "https://docker.com"
+      },
+      {
+        "name": "Podman",
+        "icon": "/icons/stack/podman.svg",
+        "href": "https://podman.io"
+      },
+      {
+        "name": "Jenkins",
+        "icon": "/icons/stack/jenkins.svg",
+        "href": "https://www.jenkins.io"
+      },
+      {
+        "name": "Grafana",
+        "icon": "/icons/stack/grafana.svg",
+        "href": "https://grafana.com"
+      },
+      {
+        "name": "Prometheus",
+        "icon": "/icons/stack/prometheus.svg",
+        "href": "https://prometheus.io"
+      },
+      {
+        "name": "Git",
+        "icon": "/icons/stack/git-icon.png",
+        "href": "https://git-scm.com"
+      },
+      {
+        "name": "Web Development",
+        "icon": "/icons/stack/webdev.svg"
+      },
+      {
+        "name": "Astro",
+        "icon": "/icons/stack/astro-icon.png",
+        "href": "https://astro.build"
+      },
+      {
+        "name": "Claude Code",
+        "icon": "/icons/stack/claude.svg",
+        "href": "https://claude.com/claude-code"
+      }
+    ],
+    "faq": [
+      {
+        "q": "What is this site about?",
+        "a": "This is my personal corner of the internet where I share updates, projects, and thoughts. The original idea was <a href=\"https://baronette.es\" target=\"_blank\" rel=\"noopener noreferrer\">baronette.es</a>, but I decided to make it more personal and more focused on myself (I'm a bit of a narcissist)."
+      },
+      {
+        "q": "Beyond all roles and memories, who am I at my core?",
+        "a": "Hey, look buddy, I'm a technician, that means I solve problems. Not problems like \"What is beauty\", because that would fall within the purview of your conundrum of philosophy. I solve practical problems, like \"My printer isn't working\" or \"My [insert relative] helped me build my computer, and it doesn't turn on\"."
+      },
+      {
+        "q": "Can I contact you?",
+        "a": "Absolutely! You can reach me via GitHub, Discord, or email. Check the socials and contact form on the homepage."
+      },
+      {
+        "q": "Can I add you on Steam or Xbox?",
+        "a": "No, fuck off weirdo."
+      },
+      {
+        "q": "What are your upcoming projects?",
+        "a": "I don't know yet, but I'll probably keep leaning into back-end and self-hosting stuff, so expect more of that."
+      },
+      {
+        "q": "Do you accept contributions?",
+        "a": "Perhaps, ask me before"
+      },
+      {
+        "q": "Will you update this site again?",
+        "a": "I already rebuilt it once because the old version became impossible to maintain, and probably will do it again in the future."
+      },
+      {
+        "q": "Why the nerdy look?",
+        "a": "Glory to the CPC!"
+      },
+      {
+        "q": "Do you know what my IP is?",
+        "a": "Yeah, your ip is <span id=\"client-ip\">loading…</span>. If you don't believe me, check it in <a href=\"https://whatismyipaddress.com/\" target=\"_blank\" rel=\"noopener noreferrer\">whatismyipaddress.com</a>, so maybe later I will swat you, be careful with that.",
+        "hidden": true
+      }
+    ],
+    "links": [
+      {
+        "name": "my stuff",
+        "items": [
+          {
+            "label": "GitHub",
+            "href": "https://github.com/propstgonz",
+            "description": "All my repos and projects."
+          },
+          {
+            "label": "baronette.es",
+            "href": "https://baronette.es",
+            "description": "My first ever page. Still up, out of nostalgia."
+          },
+          {
+            "label": "localhost",
+            "href": "http://localhost",
+            "description": "My first website ;D."
+          }
+        ]
+      },
+      {
+        "name": "Other stuff I like",
+        "items": [
+          {
+            "label": "Gran Maris",
+            "href": "https://discord.gg/Q7zdDHNGGK",
+            "description": "Random Discord server where I've got friends 24/7."
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "date": "2026-08-08",
+        "message": "Finally I fixed and reworked this shitty website, lmao"
+      },
+      {
+        "date": "2025-12-28",
+        "message": "I cannot believe how fast time passes..."
+      },
+      {
+        "date": "2025-11-27",
+        "message": "Jenkins auto-rebuild deployed (or so I thought)."
+      },
+      {
+        "date": "2025-11-24",
+        "message": "Added contact form and started the hub page."
+      },
+      {
+        "date": "2025-11-04",
+        "message": "5:49 AM, cannot sleep, creative cunt time!"
+      },
+      {
+        "date": "2025-10-21",
+        "message": "Maybe someday I will update this again. Sure not today."
+      },
+      {
+        "date": "2025-09-08",
+        "message": "I forgot about updating the page, lol."
+      },
+      {
+        "date": "2025-08-03",
+        "message": "Website successfully migrated to Astro."
+      },
+      {
+        "date": "2025-07-28",
+        "message": "Started preparing the migration to Astro."
+      },
+      {
+        "date": "2025-07-16",
+        "message": "Went back to Ubuntu for compatibility with government programs."
+      },
+      {
+        "date": "2025-07-02",
+        "message": "Fixed my mailserver."
+      },
+      {
+        "date": "2025-06-10",
+        "message": "Moved to Arch by the way."
+      }
+    ]
+  },
+  "projects": [
+    {
+      "slug": "playlist2mp3",
+      "name": "Playlist2MP3",
+      "tagline": "Keeps folders of MP3s in sync with your Spotify playlists, running quietly in the background.",
+      "description": "Playlists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore. Playlist2MP3 checks your public Spotify playlists on a schedule, downloads the songs that are missing and, if you want, removes the ones you took out. You paste your playlist links in a local web page, start it with Docker, and it takes care of the rest.",
+      "highlights": [
+        "It aims for the same version you hear on Spotify, rejecting live takes, covers, remixes, karaoke and sped-up edits.",
+        "Mirror mode keeps an exact copy; incremental mode only adds songs. Files it doesn't manage are never touched.",
+        "Candidates are searched on YouTube Music with yt-dlp, then scored on title, artist and duration before ffmpeg converts the audio to MP3."
+      ],
+      "stack": [
+        "TypeScript",
+        "Node.js",
+        "Astro",
+        "Docker",
+        "yt-dlp",
+        "ffmpeg",
+        "GitHub Actions"
+      ],
+      "repo": "https://github.com/propstgonz/Playlist2MP3",
+      "image": "/img/projects/playlist.webp",
+      "doc": "## What it solves\n\nPlaylists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore.\n\nYou paste public playlist links in a local web page. From then on, a background program notices when a playlist changes on Spotify, downloads what is missing and, if you want an exact copy, deletes what you removed. Each playlist gets its own folder with the MP3s, the cover and an `.m3u` file in Spotify's order. No Spotify account is needed.\n\n## How a song reaches your folder\n\n```text\nSpotify playlist -> YouTube Music (then YouTube) -> checks -> MP3 with tags\n```\n\nThe program searches YouTube Music first and regular YouTube if nothing there is faithful. Each candidate is checked on duration, title and artist. yt-dlp downloads the winner and converts it to MP3.\n\nTwo checks run at different speeds. A tiny request per playlist every 30 seconds asks only whether something changed. A full check of everything runs every 24 hours.\n\n## Decisions worth explaining\n\n**Skipping beats guessing.** With strict matching on, which is the default, a song without a faithful version is skipped and retried later. Live takes, covers, remixes, karaoke and sped-up edits are refused unless the Spotify track is one of those.\n\n**It only touches what it manages.** Each folder keeps a hidden index of the MP3s the program is responsible for. Anything outside that index is never renamed, retagged or deleted.\n\n**When in doubt, nothing is deleted.** If the full list from Spotify is unavailable or comes back empty, no file is removed in that cycle.\n\n**Deletions are shown first.** A change made in the web page that would delete files lists them and waits for confirmation.\n\n## Run it\n\nYou need Docker. The start file builds the container and asks where the music goes.\n\n```bash\ngit clone https://github.com/propstgonz/Playlist2MP3.git\ncd Playlist2MP3\n./start.sh      # start.cmd on Windows\n```\n\nThen open `http://127.0.0.1:8006` and paste your playlist links. The web page and the start files' messages are in Spanish.\n\n## Settings you may want to change\n\n| Option | Default | What it does |\n|---|---|---|\n| `defaults.mode` | `mirror` | Exact copy. With `incremental` it only adds, never deletes. |\n| `audio.quality` | `best` | VBR V0, or a fixed bitrate from 64k to 320k. |\n| `concurrency` | `2` | Songs downloaded at the same time, from 1 to 16. |\n| `matching.durationToleranceSec` | `7` | Maximum difference in seconds from the Spotify duration. |\n| `dryRun` | `false` | Reports what would happen and changes nothing. |\n\n## Limits\n\n- It only reads public playlists. \"Liked Songs\" has no link, so it cannot be used.\n- MP3s already in a folder whose names match songs in the playlist are adopted as managed files. In mirror mode they are deleted if the song leaves the playlist.\n- It relies on how the public pages of Spotify and YouTube work today. If they change, it may stop until it is updated.\n- Access from your local network has a password but uses plain HTTP. It is not meant for the internet.\n- It is meant for personal copies of playlists you already have legitimate access to. It is not affiliated with Spotify or YouTube.\n"
+    },
+    {
+      "slug": "homelab",
+      "name": "Homelab",
+      "tagline": "The server at home that runs this site and everything around it.",
+      "description": "A single machine at home running personal services in Docker containers, with a reverse proxy in front, automated builds and monitoring.",
+      "highlights": [
+        "Services run in Docker containers, defined with Docker Compose and grouped by purpose.",
+        "Traefik sends each request to the right container and handles HTTPS.",
+        "Prometheus and Grafana watch the machine, and scheduled checks send an email only when something is wrong."
+      ],
+      "stack": [
+        "Ubuntu Server",
+        "Docker",
+        "Traefik",
+        "Jenkins",
+        "Prometheus",
+        "Grafana",
+        "WireGuard"
+      ],
+      "image": "/icons/stack/servers.svg",
+      "doc": "## What it is\n\nA single server at home that runs personal services in place of rented or third-party ones: email, a password manager, media streaming, file sharing, workflow automation, a VPN, websites, databases, Discord bots and, when wanted, game servers.\n\n## Hardware\n\n| Component | Detail |\n|---|---|\n| Processor | Intel Xeon E5-2660 v2, 10 cores and 20 threads |\n| Memory | 32 GB DDR3 |\n| System disk | SSD |\n| Data disks | Two 1 TB drives mirrored (RAID 1), with Btrfs |\n| Graphics | NVIDIA GeForce GTX 750 |\n\nThe system lives on the SSD. Data whose integrity matters, such as databases, mail and shared files, lives on the mirrored drives.\n\n## How it is organised\n\nServices run as Docker containers on Ubuntu Server, defined with Docker Compose and grouped by purpose. Portainer gives a graphical view of them.\n\nTraefik sits in front of the web services as a reverse proxy. It handles HTTPS and sends each request to the right container according to the host name. Jenkins builds and deploys some of the projects.\n\nServices that are not needed all the time, such as game servers, stay defined but stopped, and are started on demand.\n\n## Monitoring\n\nPrometheus collects metrics from the machine and from each container, and Grafana displays them. A small helper restarts containers that report themselves as unhealthy.\n\nScheduled scripts check things such as disk health, free space and container status. They send an email only when something is wrong.\n\n## Decisions worth explaining\n\n**Watch the backup, not only its errors.** An earlier backup tool stopped running after a system upgrade. It only reported failures, so its silence looked like success. Now a separate daily check sends an email if the newest copy is too old.\n\n**Snapshots that share unchanged files.** Each backup copy can be browsed as a complete one, but only what changed takes new space.\n\n**VPN for remote access.** WireGuard is the preferred way to reach the home network from outside.\n\n## Limits\n\n- It is one machine. If it or the home connection is down, the services are down.\n- Mirrored disks protect against a drive failure, not against deleting the wrong file.\n"
+    },
+    {
+      "slug": "winpla",
+      "name": "WinPla",
+      "tagline": "Puts your apps' windows on the monitor you choose every time you sign in to Windows.",
+      "description": "You tell WinPla which programs go on which monitor and how (maximized, normal size or an exact position). When you sign in, it watches for those windows for a few minutes, puts them where you said, and closes itself, so nothing stays running in the background.",
+      "highlights": [
+        "Set it once in a small window, with one rule per program, and your layout is back after every sign-in.",
+        "It keeps nudging a window until it stays put, because many programs restore their own old position right after opening.",
+        "It runs as a PowerShell 7 script that compiles its own C# on start, because Windows 11 Smart App Control can block a home-built .exe."
+      ],
+      "stack": [
+        "C#",
+        "PowerShell 7",
+        "WPF",
+        "Win32 API",
+        "Batch"
+      ],
+      "repo": "https://github.com/propstgonz/winpla-manager",
+      "image": "/icons/stack/powershell.png",
+      "doc": "## What it solves\n\nAfter signing in to Windows, programs open wherever they like, often on the wrong monitor. WinPla stores one rule per program (which monitor, and how) and applies them after every sign-in.\n\nA window can be placed maximized, at its normal size, or at an exact position and size. To fill in an exact position, move the window where you want it and click **Use the window's current position**.\n\n## What happens at sign-in\n\nWindows starts WinPla in the background, with no window and no tray icon. For five minutes it checks once per second for windows of the programs in your rules, places them, and then closes itself. Nothing stays running.\n\n## Decisions worth explaining\n\n**It insists, then lets go.** Many programs restore their own last position just after they appear. WinPla keeps checking a window until it has stayed in place for three checks in a row, and gives up after 15 attempts. After that you can move the window freely.\n\n**PowerShell instead of an .exe.** Smart App Control in Windows 11 blocks unsigned executables built locally. So a PowerShell 7 script compiles the C# sources in memory and runs them. The price is that opening the program takes a couple of seconds.\n\n**Monitors are recognised by device ID.** Windows can renumber monitors, so numbers and names are only used for display.\n\n**Rules match the program's file name, not its path,** because paths change when programs update.\n\n## Install it\n\nYou need Windows 10 or 11 and PowerShell 7. Paste this in PowerShell or Terminal:\n\n```powershell\nirm https://raw.githubusercontent.com/propstgonz/winpla-manager/main/install.ps1 | iex\n```\n\nThis runs a script straight from the repository, so read [install.ps1](https://github.com/propstgonz/winpla-manager/blob/main/install.ps1) first if you prefer. Then tick **Start with Windows** in the program. Until you do, nothing happens at sign-in. Running the same command again updates WinPla and keeps your rules.\n\n## Settings\n\n| Setting | Where | What it does |\n|---|---|---|\n| Start with Windows | Program window | Runs WinPla when you sign in. |\n| Place windows automatically at sign-in | Program window | Turns placement off without removing the startup entry. |\n| `WatchSeconds` | `config.json` | How long it watches after sign-in. Default 300. |\n\n**Apply rules now** places the windows that are already open and reports the result for each one, which is a quick way to test a rule.\n\n## Known limitations\n\n- A window that appears after the watch time ends is not placed.\n- Programs running as administrator cannot be moved. WinPla reports it.\n- All windows of a program go to the same place. You cannot target one window by its title.\n- Some programs show their window from a different executable (Steam is one). Pick them from the list of open windows.\n- Microsoft Store apps are not in the startup list, and some of them cannot be told apart.\n- Windows on other virtual desktops are not seen until you switch to that desktop.\n- Plugging a monitor into a different port may mean choosing it again.\n"
+    },
+    {
+      "slug": "propstgonz-baronette-es",
+      "name": "propstgonz.baronette.es",
+      "tagline": "This very website: my portfolio, with a live counter, a blog and a contact form.",
+      "description": "The site you're on right now, built from scratch instead of from a template. It is two projects working together: the website itself, and a backend that keeps all the content in a database and has the private panel where I edit it. Yes, I've broken it in production a few times, and the docs in the repo list the bugs and how I fixed them.",
+      "highlights": [
+        "The click counter is one number shared by everyone, and it ticks up live on all open tabs.",
+        "Every page view records the IP, date and page; where you came from, browser, system and session only if you accept the banner.",
+        "Blog posts are plain Markdown, turned into a page and stripped of anything unsafe."
+      ],
+      "stack": [
+        "Astro",
+        "Tailwind CSS",
+        "Node.js",
+        "Express",
+        "MongoDB",
+        "Docker"
+      ],
+      "repo": "https://github.com/propstgonz/propstgonz-portfolio",
+      "extraRepo": "https://github.com/propstgonz/propstgonz-portfolio-backend",
+      "live": "https://propstgonz.baronette.es",
+      "image": "/img/projects/web.webp",
+      "doc": "## What it solves\n\nThis is my portfolio: projects, machines, blog posts, a FAQ, links and a contact form. None of that content is written into the website's code. It lives in a database and is edited from a private panel, so changing a text does not mean changing the code.\n\nIt is split in two repositories. The website is built with Astro and renders every page on the server. A separate [backend](https://github.com/propstgonz/propstgonz-portfolio-backend), written with Express, is the only part that talks to MongoDB.\n\n## How a page reaches you\n\n```text\nBrowser -> Traefik -> website -> backend -> MongoDB\nBrowser -> Traefik -> image bucket\n```\n\nTraefik handles HTTPS and passes the request to the website. The website asks the backend for the content, using a key the browser never sees, and builds the HTML. Images uploaded from the panel are served separately by a small static file server, the bucket.\n\n## Decisions worth explaining\n\n**Content comes from a panel.** Sections, projects and posts are edited in forms. Posts and project documentation are written in Markdown, and the resulting HTML is filtered against a list of allowed tags.\n\n**The last good answer is kept.** The website keeps what it reads from the backend in memory for a few seconds. If the backend fails, it serves the last answer that worked, however old.\n\n**The click counter is live.** It is one number shared by everyone. When somebody clicks, the other open tabs receive the new value through Server-Sent Events.\n\n**Large attachments go in pieces.** The contact form accepts files up to 3 GB and sends them in 2 MB pieces, so no single request lasts long. After a network error, the upload continues from what the server already has. Messages and files stay on the server. The email notice does not include the message text.\n\n**Visits are recorded in two levels.** For every page view: full IP address, date, page and whether it looks like a bot. Only if you accept the banner: the site you came from, your browser, your operating system and a temporary session id. The browser's user-agent string is read but not stored. Visits are deleted after a year. Weekly totals, without IP addresses, are kept.\n\n## Run it\n\nThe website needs Node and pnpm, plus a running backend. Copy `.env.example` to `.env` and set the backend address and the shared key.\n\n```bash\ngit clone https://github.com/propstgonz/propstgonz-portfolio.git\ncd propstgonz-portfolio\ncorepack enable\npnpm install\npnpm dev\n```\n\nThe backend needs Node 24 and MongoDB. Its README explains the settings.\n\n## Limits\n\n- The backend does not start on an empty database. Its first run migrates data from the previous version of the site and stops if that data is missing.\n- The live counter assumes a single copy of the website is running.\n- The cache lives in memory. Right after a restart, if the backend is down, pages show an error.\n- A message with an attachment only arrives if the upload finishes. Abandoned uploads are deleted.\n- There is room for a limited amount of attachments. When it is full, only messages without a file get through."
+    },
+    {
+      "slug": "perezpladur-com",
+      "name": "perezpladur.com",
+      "tagline": "Website for a family drywall, plaster and renovation company in Barcelona",
+      "description": "Website for Pérez Pladur y Yeso, a family business that does home and shop renovations, drywall and plastering around Barcelona. It's a single-page site that lists the services, explains how a job works and lets people ask for a free quote. It runs in Spanish, Catalan and English.",
+      "highlights": [
+        "Visitors can request a quote by contact form, phone call or WhatsApp straight from the page.",
+        "Everything is in Spanish, Catalan and English, with the language switch in the header.",
+        "Built with Astro: self-hosted font, mobile-friendly layout, per-language meta tags and a spam-trap field on the form."
+      ],
+      "stack": [
+        "Astro",
+        "JavaScript",
+        "CSS"
+      ],
+      "live": "https://perezpladur.com/",
+      "image": "/img/projects/perez.webp"
+    },
+    {
+      "slug": "munozengineer-com",
+      "name": "munozengineer.com",
+      "tagline": "Personal portfolio site for a mechanical engineer based in Spain.",
+      "description": "Portfolio website for a mechanical engineer based in Spain. It explains what he does (structural design, thermal systems, precision manufacturing), shows his projects, each with its own page, and lets visitors contact him by email, LinkedIn or a message form.",
+      "highlights": [
+        "Gives recruiters and clients one link with his profile, software skills and contact options, open to jobs and consulting.",
+        "The contact form accepts up to 5 attachments (10 MB total) and sends them to a separate API at api.munozengineer.com.",
+        "Built with Astro: the profile photo is converted to WebP on the fly by Astro’s image endpoint, and link-preview (Open Graph/Twitter) tags are set up."
+      ],
+      "stack": [
+        "Astro",
+        "Node.js",
+        "Express",
+        "CSS",
+        "WebP"
+      ],
+      "live": "https://munozengineer.com/",
+      "image": "/img/projects/munoz.webp"
+    },
+    {
+      "slug": "fast-dockerized-mailserver",
+      "name": "fast-dockerized-mailserver",
+      "tagline": "A step-by-step setup for running your own email server instead of renting one.",
+      "description": "Most people let Gmail or Outlook handle their email. This repo is a ready-made Docker Compose setup plus a written guide for hosting your own mail on a server you control, using the existing docker-mailserver image. I didn't write a mail server, I wrote down how to deploy one without the usual headaches.",
+      "highlights": [
+        "Your mail lives on your own server and domain, not on a big provider's platform.",
+        "The guide walks through the DNS records mail needs (MX, A, SPF, DKIM, DMARC) so other servers trust your messages.",
+        "One docker-compose.yml opens SMTP (25, 587) and IMAP (143, 993) with your own TLS certificates, spam filtering, ClamAV antivirus and Fail2ban enabled."
+      ],
+      "stack": [
+        "Docker Compose",
+        "docker-mailserver",
+        "Postfix",
+        "Dovecot",
+        "OpenDKIM",
+        "SpamAssassin"
+      ],
+      "repo": "https://github.com/propstgonz/fast-dockerized-mailserver",
+      "image": "/icons/stack/postfix.png",
+      "doc": "## What it is\n\nA Docker Compose file and a written guide to host email on your own domain and server. It uses the existing [docker-mailserver](https://docker-mailserver.github.io/docker-mailserver/) image, which brings Postfix and Dovecot. This repository is the deployment recipe, not a mail server of its own.\n\n## What you need\n\n- A domain name with access to its DNS records.\n- A server, ideally with a fixed public IP address.\n- Docker and Docker Compose.\n- A TLS certificate and its key.\n- Basic command line skills.\n\nThe mail ports must be open in the firewall:\n\n| Port | Use |\n|---|---|\n| 25 | SMTP, mail from other servers |\n| 587 | Sending from your mail client (STARTTLS) |\n| 143 | IMAP |\n| 993 | IMAP over TLS |\n\n## Run it\n\n```bash\ngit clone https://github.com/propstgonz/fast-dockerized-mailserver\ncd fast-dockerized-mailserver\n```\n\nReplace `{your-domain}` with your domain in `docker-compose.yml` and in the files under `config/`. Put `fullchain.pem` and `server.key` in `config/certs/`. Then start the server and create a mailbox:\n\n```bash\ndocker compose up -d\ndocker exec -it mailserver setup email add user@example.com <password>\n```\n\n## DNS records\n\nOther servers decide whether to trust your mail partly from these records.\n\n| Record | Purpose |\n|---|---|\n| A | Points the mail host name to your server. |\n| MX | Says which host receives mail for the domain. |\n| SPF | Lists who may send mail for the domain. |\n| DKIM | Publishes the key that verifies your signatures. |\n| DMARC | Tells receivers what to do when checks fail. |\n\nDKIM keys are generated with `docker exec -it mailserver setup config dkim`. The guide suggests starting DMARC with `p=none` and tightening it once mail is flowing correctly.\n\n## Choices in the configuration\n\nThe environment file turns on SpamAssassin for spam and ClamAV for viruses. The certificate is provided by you (`SSL_TYPE=manual`), and the certificate and key are mounted read-only.\n\n## Limits\n\n- Getting and renewing certificates is not covered.\n- There is no webmail in this setup.\n- The Compose file uses the `latest` image tag, so an update can change behaviour. Check the upstream notes before pulling.\n- Backups are up to you. Include both the mail volume and the state folder defined in the Compose file.\n- Following the guide does not guarantee delivery. Test with a tool such as [Mail Tester](https://www.mail-tester.com).\n"
+    },
+    {
+      "slug": "dockerized-wake-on-lan-service",
+      "name": "dockerized-wake-on-lan-service",
+      "tagline": "A tiny watchdog that switches a computer back on if it ever goes offline.",
+      "description": "Wake-on-LAN is a feature that lets a computer be switched on remotely by sending it a special 'magic packet' over the network. This service keeps checking whether a chosen machine, like a home server, is reachable, and sends that packet whenever it isn't. So the machine comes back by itself after a power cut or someone shutting it down, as long as it supports Wake-on-LAN.",
+      "highlights": [
+        "Set it up once and a home server or NAS can power itself back on without you touching it.",
+        "Checks with a plain ping every 30 seconds by default, and the interval is a single setting.",
+        "Runs in Docker (Python 3.11 plus etherwake) on the host network; target IP, MAC and interface are env vars."
+      ],
+      "stack": [
+        "Python",
+        "Docker",
+        "Docker Compose",
+        "etherwake"
+      ],
+      "repo": "https://github.com/propstgonz/dockerized-wake-on-lan-service",
+      "image": "/icons/stack/docker-logo.png",
+      "doc": "## What it solves\n\nA home server that is off stays off until someone presses the button. Wake-on-LAN lets another device on the same network switch it on by sending a \"magic packet\". This service does that automatically when the machine stops answering.\n\nIt has to run on a second device that stays on, in the same local network as the machine it watches.\n\n## How it works\n\n```text\nping the machine\n  answers       -> wait and try again\n  no answer     -> send the magic packet with etherwake, wait and try again\n```\n\nIt is one small Python script in a container. By default it pings every 30 seconds. The log records when the machine stops answering and when it comes back.\n\n## Decisions worth explaining\n\n**Host networking.** The magic packet has to reach the local network directly, so the container uses the host's network instead of Docker's own.\n\n**Privileged container.** Compose runs it with `privileged: true` so that `etherwake` can send raw packets. That gives the container broad access to the host, which is worth knowing before you run it.\n\n**Keep sending.** There is no retry limit. The packet is sent on every check for as long as the machine does not answer.\n\n## Run it\n\nYou need Docker and Docker Compose on a Linux host, and Wake-on-LAN enabled in the target machine's BIOS or UEFI.\n\n```bash\ngit clone https://github.com/propstgonz/dockerized-wake-on-lan-service\ncd dockerized-wake-on-lan-service\n```\n\nCreate a `.env` file with your values, then start it:\n\n```bash\ndocker compose up -d --build\ndocker compose logs -f\n```\n\n## Settings\n\n| Variable | Required | What it is |\n|---|---|---|\n| `TARGET_IP` | Yes | IPv4 address of the machine to watch. |\n| `TARGET_MAC` | Yes | MAC address that receives the magic packet. |\n| `CHECK_INTERVAL` | No | Seconds between checks. Default 30. |\n| `WOL_INTERFACE` | No | Network interface to send the packet from. |\n\n## Limits\n\n- It cannot tell a machine that was shut down on purpose from one that failed. It will try to switch it on either way. Stop the service before planned maintenance.\n- A single unanswered ping counts as offline.\n- The target must reply to ping. If its firewall blocks it, it will look offline all the time.\n- One container watches one machine.\n- Whether a machine can wake after a power cut depends on its hardware and BIOS settings.\n- It does not check that the packet worked. It only pings again on the next round.\n"
+    }
+  ],
+  "posts": {
+    "drafts": [
+      "putos-bares"
+    ],
+    "moves": [
+      {
+        "from": "posts/1488/mmm.png",
+        "to": "posts/Pensamientos-que-surgen/mmm.png"
+      }
+    ]
+  }
+}
