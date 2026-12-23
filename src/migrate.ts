@@ -3,7 +3,7 @@ import { access, copyFile, mkdir, readdir, readFile, rename } from 'node:fs/prom
 import path from 'node:path';
 import type { Db } from 'mongodb';
 import { collections } from './db.ts';
-import { parseFrontmatter, SLUG, slugFromUrl, writeMarkdownCopy } from './posts.ts';
+import { markdownPath, parseFrontmatter, projectMarkdown, SLUG, slugFromUrl, writeMarkdown, writeMarkdownCopy } from './posts.ts';
 import { weekBefore } from './report.ts';
 import { cleanPath } from './visits.ts';
 
@@ -41,6 +41,11 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
 
   await importPosts(db, dirs.portfolioDir, found);
   for await (const post of posts.find()) await writeMarkdownCopy(dirs.portfolioDir, post);
+  // A project without documentation has no copy, as in the panel
+  for await (const project of projects.find()) {
+    if (!project.doc) continue;
+    await writeMarkdown(markdownPath(dirs.portfolioDir, 'projects', project._id), projectMarkdown(project));
+  }
   if (metrics) await importTotals(db, metrics);
 
   await settings.insertOne({ _id: 'migration', at: new Date() });

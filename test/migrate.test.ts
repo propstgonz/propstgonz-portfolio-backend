@@ -1,12 +1,12 @@
 // Needs the local test Mongo. It drops and rebuilds the database in TEST_DATABASE_URL.
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { collections, createClient } from '../src/db.ts';
 import { migrate } from '../src/migrate.ts';
-import { parseFrontmatter } from '../src/posts.ts';
+import { parseFrontmatter, projectMarkdown } from '../src/posts.ts';
 
 const url = process.env.TEST_DATABASE_URL ?? 'mongodb://prueba:prueba@localhost:27018/portfolio_test?authSource=admin';
 const client = createClient(url);
@@ -77,6 +77,16 @@ test('normal run, and repeated without duplicating', async () => {
   const copy = parseFrontmatter(await readFile(file('portfolio/blog/pensar.md'), 'utf8'));
   assert.equal(copy.data.title, 'Pensar');
   assert.equal(copy.body, post?.body);
+
+  // One copy per project with documentation, written like the panel does
+  const documented = await projects.find({ doc: { $exists: true } }).toArray();
+  assert.ok(documented.length);
+  const copies = await readdir(file('portfolio/projects'));
+  assert.deepEqual(copies.sort(), documented.map((p) => `${p._id}.md`).sort());
+  for (const project of documented) {
+    const text = await readFile(file(`portfolio/projects/${project._id}.md`), 'utf8');
+    assert.equal(text, projectMarkdown(project));
+  }
 
   assert.equal((await settings.findOne({ _id: 'clicks' }))?.count, 344);
   assert.deepEqual(await blogposts.find().toArray(), before);

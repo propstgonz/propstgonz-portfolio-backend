@@ -143,7 +143,7 @@ Se ejecuta sola al arrancar, antes de aceptar peticiones, y solo una vez
 2. Importa los `.md` de `bucket/posts`. Quedan publicados los que aparecen en la colección
    antigua `blogposts`; el resto, como borrador. Los que no tienen título se saltan (salvo los de `blogposts`: ver abajo).
 3. Copia la imagen que hay que mover (no borra la original) y actualiza el enlace.
-4. Deja una copia `.md` de cada post en `blog/`.
+4. Deja una copia `.md` de cada post en `blog/` y de cada proyecto con documentación en `projects/`.
 5. Si existe `metrics.json` (el histórico de visitas de la web antigua), lo importa sin tocar el
    fichero. Si no existe, avisa y sigue; si está corrupto, es un error.
 
