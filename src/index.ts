@@ -10,6 +10,8 @@ import { Invalid } from './schema.ts';
 
 const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
 const { PORTFOLIO_DIR = '/portfolio', LEGACY_DIR = '/legacy' } = process.env;
+// Public address of the bucket folder, for the URL of uploaded images
+const BUCKET_URL = process.env.BUCKET_URL || 'https://bucket.baronette.es';
 
 if (!API_KEY || !DATABASE_URL) {
   const missing = Object.entries({ API_KEY, DATABASE_URL }).filter(([, value]) => !value);
@@ -121,7 +123,7 @@ app.post('/counter', async (_req, res) => {
 
 app.post('/contact', contact);
 app.post('/login', express.json(), login(db));
-app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR));
+app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR, BUCKET_URL));
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -134,8 +136,8 @@ const onError: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
   if (err.type === 'entity.too.large') {
-    const admin = req.originalUrl.startsWith('/admin');
-    res.status(400).json({ error: admin ? 'El contenido es demasiado grande' : 'Your file exceeds 25MB' });
+    const admin = req.originalUrl === '/admin/upload' ? 'La imagen supera los 10 MB' : 'El contenido es demasiado grande';
+    res.status(400).json({ error: req.originalUrl.startsWith('/admin') ? admin : 'Your file exceeds 25MB' });
     return;
   }
   console.error(`[${req.method} ${req.path}]`, err);

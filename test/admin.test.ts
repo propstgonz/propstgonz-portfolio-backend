@@ -200,3 +200,31 @@ test('project documentation and order', async () => {
   assert.ok((await trash()).some((name) => name.startsWith('projects-p-')));
   assert.equal((await call('GET', '/projects/p')).status, 404);
 });
+
+test('upload: the content has to be the image its name says', async () => {
+  const session = await signIn('203.0.113.10');
+  const upload = (name: string, data: Buffer) =>
+    call('POST', '/admin/upload', { headers: { ...session, 'x-filename': encodeURIComponent(name) }, body: data });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+  const good = await upload('Mi Fotó (1).PNG', png);
+  assert.equal(good.status, 200);
+  assert.match(good.body.url, /^https:\/\/bucket\.baronette\.es\/uploads\/\d{4}-\d{2}\/mi-foto-1-[0-9a-f]{6}\.png$/);
+  assert.deepEqual(await readFile(path.join(portfolio, 'bucket', new URL(good.body.url).pathname)), png);
+  assert.equal((await upload('logo.svg', Buffer.from('<?xml version="1.0"?><!-- x --><svg><path d="M0"/></svg>'))).status, 200);
+
+  assert.equal((await upload('falsa.png', Buffer.from('<html><script>alert(1)</script>'))).status, 400);
+  assert.equal((await upload('nota.html', Buffer.from('<html>'))).status, 400);
+  for (const svg of [
+    '<svg><script>alert(1)</script></svg>',
+    '<svg xmlns:s="http://www.w3.org/2000/svg"><s:script>alert(1)</s:script></svg>',
+    '<svg onload="alert(1)"/>',
+    '<svg><a href="java&#x73;cript:alert(1)"/></svg>',
+    '<svg><foreignObject/></svg>',
+    '<html><svg/></html>',
+  ]) {
+    assert.equal((await upload('mala.svg', Buffer.from(svg))).status, 400, svg);
+  }
+  const big = await upload('grande.png', Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]));
+  assert.deepEqual([big.status, big.body], [400, { error: 'La imagen supera los 10 MB' }]);
+});

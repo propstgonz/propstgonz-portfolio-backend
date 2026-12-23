@@ -5,6 +5,7 @@ import type { Db } from 'mongodb';
 import { collections, type Post, type Project } from './db.ts';
 import { markdownPath, newestFirst, projectMarkdown, toMarkdown, writeMarkdown } from './posts.ts';
 import { Invalid, schema, validateItem, validateSection } from './schema.ts';
+import { uploadImage } from './upload.ts';
 
 // A project or a post as stored: _id is the slug
 type Item = { _id: string; draft: boolean; [field: string]: unknown };
@@ -20,9 +21,10 @@ const COPY_WARNING = 'Guardado en la base, pero no se pudo actualizar la copia .
 const trashName = (folder: string, slug: string) => `${folder}-${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}`;
 
 // Everything under /admin: the session is already checked
-export function adminRouter(db: Db, portfolioDir: string) {
+export function adminRouter(db: Db, portfolioDir: string, bucketUrl: string) {
   const { sessions, content, projects } = collections(db);
   const router = express.Router();
+  router.post('/upload', uploadImage(portfolioDir, bucketUrl));
   router.use(express.json({ limit: '1mb' }));
 
   router.get('/me', (_req, res) => {
