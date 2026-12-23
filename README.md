@@ -145,7 +145,8 @@ Se ejecuta sola al arrancar, antes de aceptar peticiones, y solo una vez
 3. Copia la imagen que hay que mover (no borra la original) y actualiza el enlace.
 4. Deja una copia `.md` de cada post en `blog/` y de cada proyecto con documentación en `projects/`.
 5. Si existe `metrics.json` (el histórico de visitas de la web antigua), lo importa sin tocar el
-   fichero. Si no existe, avisa y sigue; si está corrupto, es un error.
+   fichero. Si no existe, avisa y sigue; si está corrupto, es un error. Las IP privadas entran como
+   red local, no como personas.
 
 `blogposts` solo se lee: es la vuelta atrás. El proceso termina con un error, antes de escribir
 nada en Mongo, si falta la carpeta de posts o `counter.json`, si `metrics.json` está corrupto, si

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { access, copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
+import { BlockList, isIP } from 'node:net';
 import path from 'node:path';
 import type { Db } from 'mongodb';
 import { collections } from './db.ts';
@@ -150,6 +151,16 @@ async function copyOnce(from: string, to: string): Promise<void> {
   await rename(`${to}.tmp`, to);
 }
 
+// The old web did not tell the home network apart. A trimmed IP is not an address: not private
+const privateNets = new BlockList();
+privateNets.addSubnet('10.0.0.0', 8);
+privateNets.addSubnet('172.16.0.0', 12);
+privateNets.addSubnet('192.168.0.0', 16);
+privateNets.addSubnet('127.0.0.0', 8);
+privateNets.addSubnet('fc00::', 7, 'ipv6');
+privateNets.addAddress('::1', 'ipv6');
+const isPrivate = (ip: string) => privateNets.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4');
+
 // metrics.json of the old web (src/lib/metrics.ts). It only tracked who had accepted the banner
 type OldVisit = { timestamp: string; ip: string; path: string; referrer: string; browser: string; os: string; session: string };
 type OldMetrics = {
@@ -192,7 +203,7 @@ async function importVisits(db: Db, log: OldVisit[]): Promise<void> {
       at: new Date(timestamp),
       ip,
       path: cleanPath(page),
-      kind: 'human' as const,
+      kind: isPrivate(ip) ? ('lan' as const) : ('human' as const),
       referrer: referrer && referrer !== 'internal' ? referrer : undefined,
       browser: browser || undefined,
       os: os || undefined,
@@ -209,7 +220,9 @@ async function importVisits(db: Db, log: OldVisit[]): Promise<void> {
 async function importTotals(db: Db, { perIp, previous, lastReportAt }: OldMetrics): Promise<void> {
   const { visitors, weeks } = collections(db);
 
-  for (const [ip, { count, firstSeen, lastSeen }] of Object.entries(perIp)) {
+  // As in recordVisit, the home network is not a visitor
+  const people = Object.entries(perIp).filter(([ip]) => !isPrivate(ip));
+  for (const [ip, { count, firstSeen, lastSeen }] of people) {
     const doc = { count, firstSeen: firstSeen ? new Date(firstSeen) : undefined, lastSeen: new Date(lastSeen) };
     await visitors.updateOne({ _id: ip }, { $setOnInsert: doc }, { upsert: true });
   }
@@ -220,5 +233,5 @@ async function importTotals(db: Db, { perIp, previous, lastReportAt }: OldMetric
     const _id = await weekBefore(db, sentAt);
     await weeks.updateOne({ _id }, { $setOnInsert: { views, visitors: ips, sentAt } }, { upsert: true });
   }
-  console.log(`Imported ${Object.keys(perIp).length} IPs from the old web`);
+  console.log(`Imported ${people.length} IPs from the old web`);
 }

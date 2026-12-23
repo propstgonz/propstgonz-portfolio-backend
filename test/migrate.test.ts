@@ -162,6 +162,26 @@ test('after migrating, the old visit log is still imported; totals are not; brok
   assert.match(String(warn.mock.calls[0].arguments[0]), /Ignoring the old visit history/);
 });
 
+test('private IPs of the old web are imported as LAN and are not visitors', async () => {
+  const { visits, visitors } = collections(db);
+  const at = new Date().toISOString();
+  const lan = ['192.168.1.1', '::ffff:10.0.0.2', '172.31.0.1', '127.0.0.1', '::1', 'fd12::1'];
+  const people = ['203.0.113.7', '172.32.0.1', '2001:db8::1', '83.45.x.x']; // the last one, trimmed
+  const all = [...lan, ...people];
+  await write(
+    'legacy/metrics.json',
+    JSON.stringify({
+      log: all.map((ip) => ({ ip, session: 's', path: '/', timestamp: at })),
+      perIp: Object.fromEntries(all.map((ip) => [ip, { count: 1, lastSeen: at }])),
+    }),
+  );
+  await migrate(db, dirs);
+  const ips = async (kind: 'lan' | 'human') => (await visits.distinct('ip', { kind })).sort();
+  assert.deepEqual(await ips('lan'), [...lan].sort());
+  assert.deepEqual(await ips('human'), [...people].sort());
+  assert.deepEqual((await visitors.distinct('_id')).sort(), [...people].sort());
+});
+
 test('after migrating: deleted projects stay deleted, the counter only goes up', async () => {
   await migrate(db, dirs);
   await projects.deleteOne({ _id: 'winpla' });
