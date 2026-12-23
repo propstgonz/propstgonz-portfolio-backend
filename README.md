@@ -1,8 +1,9 @@
 # propstgonz-backend
 
 Backend del portfolio. Es el único que habla con MongoDB: sirve el contenido, los proyectos,
-el blog y el contador, y envía los correos del formulario de contacto. La web lo llama por la
-red interna de Docker con una clave compartida; no se publica ningún puerto.
+el blog y el contador, permite editarlos desde el panel, registra las visitas, envía el reporte
+semanal y los correos del formulario de contacto. La web lo llama por la red interna de Docker
+con una clave compartida; no se publica ningún puerto.
 
 Express + MongoDB, en TypeScript que Node 24 ejecuta directamente (no hay compilación).
 
@@ -27,9 +28,20 @@ Los tests **borran** la base que usan: por defecto
 | `DATABASE_URL` | Obligatoria. MongoDB; la ruta de la URL es el nombre de la base |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | Servidor de correo |
 | `CONTACT_TO` | Dónde llegan los mensajes del formulario |
+| `METRICS_REPORT_TO` | Dónde llega el reporte semanal (vacío: no se envía, los totales se guardan igual) |
+| `BUCKET_URL` | Dirección pública de `bucket/` (`https://bucket.baronette.es`) |
 | `PORT` | Puerto (3000) |
-| `PORTFOLIO_DIR` | Carpeta con `bucket/` y `blog/` (`/portfolio`) |
-| `LEGACY_DIR` | Carpeta del `counter.json` antiguo (`/legacy`) |
+| `PORTFOLIO_DIR` | Carpeta con `bucket/`, `blog/`, `projects/` y `papelera/` (`/portfolio`) |
+| `LEGACY_DIR` | Carpeta del `counter.json` y `metrics.json` antiguos (`/legacy`) |
+
+## Usuario del panel
+
+Hay un solo usuario y se crea por consola. Pide la contraseña dos veces (mínimo 12 caracteres);
+repetirlo sustituye al usuario anterior y cierra sus sesiones.
+
+```sh
+docker exec -it propstgonz-backend node src/create-user.ts <usuario>
+```
 
 ## Endpoints
 
@@ -40,12 +52,46 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | --- | --- |
 | `GET /health` | `{ok:true}`, o 503 si Mongo no responde |
 | `GET /content` | `about`, `tags`, `socials`, `rigs`, `tools`, `faq`, `links`, `logs` (sin las entradas `hidden`) |
-| `GET /projects` | Proyectos en orden, sin borradores |
+| `GET /projects` | Proyectos en orden, sin borradores. Sin `doc`, con `hasDoc` |
+| `GET /projects/:slug` | Un proyecto con su documentación (`doc`) |
 | `GET /posts` | Lista de posts publicados, del más nuevo al más viejo |
 | `GET /posts/:slug` | Un post con su markdown (distingue mayúsculas) |
 | `GET /counter` | `{count}` |
 | `POST /counter` | Suma 1 y devuelve `{count}` |
 | `POST /contact` | Multipart: `name`, `email`, `message`, `file` opcional (25 MB). Cabecera `x-client-ip`: máximo 3 mensajes cada 10 minutos por IP |
+
+| `POST /visits` | `{ip, path, lan, consent, userAgent, referrer, session}` → 204 |
+| `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
+
+### Panel
+
+Todo lo de `/admin` pide además la cabecera `x-session` con el token del login (dura 12 horas).
+Los errores salen en español, listos para enseñarlos.
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /admin/me`, `POST /admin/logout` | Quién soy; cerrar sesión (204) |
+| `GET /admin/schema` | Campos de cada sección (`src/schema.ts`), para pintar los formularios |
+| `GET /admin/content` | Como `/content`, con lo oculto |
+| `PUT /admin/content/:section` | `{value}`: guarda la sección entera (así se crea, borra y ordena) |
+| `GET /admin/projects`, `GET /admin/posts` | Todos, borradores incluidos |
+| `POST /admin/projects`, `POST /admin/posts` | Crea; el cuerpo es el propio proyecto o post, con su `slug`. 409 si ya existe |
+| `PUT /admin/projects/:slug`, `PUT /admin/posts/:slug` | Guarda (mismo cuerpo). El `slug` no se puede cambiar |
+| `DELETE /admin/projects/:slug`, `DELETE /admin/posts/:slug` | Borra, dejando antes una copia en `papelera/` |
+| `PUT /admin/projects-order` | `{slugs}`: todos los proyectos en su nuevo orden |
+| `POST /admin/upload` | La imagen tal cual como cuerpo y su nombre en `x-filename` (con `encodeURIComponent`). Máximo 10 MB → `{url}` |
+
+Al guardar un post o un proyecto con documentación se escribe su copia `.md` en `blog/` o
+`projects/`. Si la base guarda pero el fichero falla, responde 200 con `warning`.
+
+## Visitas y reporte
+
+De todos se guarda solo la IP completa, la fecha y la página. De dónde venía, navegador, sistema
+y sesión, solo con `consent: true`. El user-agent no se guarda nunca. Todo se borra al año.
+
+El lunes a partir de las 08:00 (hora de Madrid) se envía el reporte de la semana anterior, y de
+cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si el correo falla
+se reintenta cada 10 minutos, y las semanas perdidas con el servidor apagado se recuperan.
 
 ## Migración
 
@@ -57,9 +103,11 @@ Se ejecuta sola al arrancar, antes de aceptar peticiones, y solo una vez
    antigua `blogposts`; el resto, como borrador. Los que no tienen título se saltan (salvo los de `blogposts`: ver abajo).
 3. Copia la imagen que hay que mover (no borra la original) y actualiza el enlace.
 4. Deja una copia `.md` de cada post en `blog/`.
+5. Si existe `metrics.json` (el histórico de visitas de la web antigua), lo importa sin tocar el
+   fichero. Si no existe, avisa y sigue; si está corrupto, es un error.
 
 `blogposts` solo se lee: es la vuelta atrás. El proceso termina con un error, antes de escribir
-nada en Mongo, si falta la carpeta de posts o `counter.json`, si `blogposts` está vacía (suele ser
+nada en Mongo, si falta la carpeta de posts o `counter.json`, si `metrics.json` está corrupto, si `blogposts` está vacía (suele ser
 un `DATABASE_URL` mal puesto) o si alguno de sus ficheros no existe o no tiene título. Si se
 corta a medias, la migración se repite en el siguiente arranque sin duplicar ni pisar nada.
 

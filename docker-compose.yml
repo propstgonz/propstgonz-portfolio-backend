@@ -18,7 +18,7 @@ services:
         target: /portfolio
         bind:
           create_host_path: false
-      # Old click counter, only read
+      # Old click counter and visit history, only read
       - type: bind
         source: /media/raid/database/portfolio-counter
         target: /legacy
