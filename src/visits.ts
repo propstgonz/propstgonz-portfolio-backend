@@ -56,6 +56,13 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 export const cleanPath = (value: unknown) =>
   text(value).startsWith('/') ? text(value).split(/[?#]/)[0].replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : '/';
 
+// What is only kept with consent
+const consented = (input: Record<string, unknown>) => ({
+  ...parseUserAgent(text(input.userAgent)),
+  referrer: referrerHost(text(input.referrer)) || undefined,
+  session: text(input.session).replace(/[^\w-]/g, '').slice(0, 64) || undefined,
+});
+
 // false: the IP is not valid and nothing is stored
 export async function recordVisit(db: Db, input: Record<string, unknown>, now = new Date()): Promise<boolean> {
   const { visits, visitors } = collections(db);
@@ -65,11 +72,7 @@ export async function recordVisit(db: Db, input: Record<string, unknown>, now = 
   const ua = text(input.userAgent);
   const kind = input.lan === true ? 'lan' : !ua || BOT.test(ua) ? 'bot' : 'human';
   const visit: Visit = { at: now, ip, path: cleanPath(input.path), kind };
-  if (input.consent === true) {
-    Object.assign(visit, parseUserAgent(ua));
-    visit.referrer = referrerHost(text(input.referrer)) || undefined;
-    visit.session = text(input.session).replace(/[^\w-]/g, '').slice(0, 64) || undefined;
-  }
+  if (input.consent === true) Object.assign(visit, consented(input));
   await visits.insertOne(visit);
 
   if (kind === 'human') {
@@ -82,9 +85,25 @@ export async function recordVisit(db: Db, input: Record<string, unknown>, now = 
   return true;
 }
 
-export function visit(db: Db): RequestHandler {
+// The page where the banner is accepted was counted before, without details: this fills in
+// that visit. Nothing is created. false: the IP is not valid
+export async function completeVisit(db: Db, input: Record<string, unknown>, now = new Date()): Promise<boolean> {
+  const ip = text(input.ip);
+  if (!isIP(ip)) return false;
+
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  // browser: only stored with consent, so a visit without it has no details yet
+  await collections(db).visits.findOneAndUpdate(
+    { ip, path: cleanPath(input.path), kind: 'human', browser: { $exists: false }, at: { $gte: hourAgo } },
+    { $set: consented(input) },
+    { sort: { at: -1 } },
+  );
+  return true;
+}
+
+export function visit(db: Db, store = recordVisit): RequestHandler {
   return async (req, res) => {
-    if (await recordVisit(db, req.body ?? {})) res.status(204).end();
+    if (await store(db, req.body ?? {})) res.status(204).end();
     else res.status(400).json({ error: 'Invalid IP address' });
   };
 }

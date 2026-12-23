@@ -10,7 +10,7 @@ import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
 import { scheduleReports } from './report.ts';
 import { Invalid } from './schema.ts';
-import { visit } from './visits.ts';
+import { completeVisit, visit } from './visits.ts';
 
 const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
 const { PORTFOLIO_DIR = '/portfolio', LEGACY_DIR = '/legacy' } = process.env;
@@ -150,6 +150,7 @@ app.post('/contact', inbox.open);
 app.put('/contact/:id/file', inbox.chunk);
 app.post('/login', express.json(), login(db));
 app.post('/visits', express.json(), visit(db));
+app.post('/visits/consent', express.json(), visit(db, completeVisit));
 app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR, BUCKET_URL, inbox.admin));
 
 app.use((_req, res) => {

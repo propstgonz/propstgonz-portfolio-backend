@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { collections, createIndexes } from '../src/db.ts';
 import { migrate } from '../src/migrate.ts';
-import { recordVisit } from '../src/visits.ts';
+import { completeVisit, recordVisit } from '../src/visits.ts';
 import { testDatabase } from './helpers.ts';
 
 const { client, db } = testDatabase('visits');
@@ -59,6 +59,27 @@ test('bots and LAN are told apart and do not count as visitors; a bad IP is refu
   assert.equal(await visitors.countDocuments(), 0);
   assert.equal(await recordVisit(db, { ...visit, ip: 'unknown' }), false);
   assert.equal(await recordVisit(db, { ...visit, ip: '2001:db8::1' }), true);
+});
+
+test('accepting later fills in the last visit of that page, and creates nothing', async () => {
+  const now = new Date();
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+  await recordVisit(db, visit, ago(90)); // too old
+  await recordVisit(db, visit, ago(30));
+  await recordVisit(db, visit, ago(10)); // the one
+  await recordVisit(db, { ...visit, path: '/other' }, ago(1));
+  await recordVisit(db, { ...visit, userAgent: 'curl/8' }, ago(1));
+
+  assert.equal(await completeVisit(db, visit, now), true);
+  const filled = await visits.find({ browser: { $exists: true } }, { projection: { _id: 0 } }).toArray();
+  const base = { at: ago(10), ip: visit.ip, path: '/blog', kind: 'human' };
+  assert.deepEqual(filled, [{ ...base, browser: 'Chrome', os: 'Windows', referrer: 'google.com', session: 'abc-123' }]);
+  assert.equal(await visits.countDocuments(), 5);
+  assert.equal((await visitors.findOne())?.count, 4);
+
+  assert.equal(await completeVisit(db, { ...visit, ip: '198.51.100.9' }, now), true);
+  assert.equal(await visits.countDocuments(), 5);
+  assert.equal(await completeVisit(db, { ...visit, ip: 'unknown' }, now), false);
 });
 
 test('old metrics.json: imported once, never modified, broken is an error', async () => {
