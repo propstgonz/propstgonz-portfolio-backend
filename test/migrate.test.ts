@@ -63,7 +63,7 @@ test('normal run, and repeated without duplicating', async () => {
   await settings.deleteOne({ _id: 'migration' }); // even the full run again
   await migrate(db, dirs);
 
-  assert.deepEqual(await totals(), [8, 7, 3]);
+  assert.deepEqual(await totals(), [8, 8, 3]);
   const drafts = await posts.find({ draft: true }).map((p) => p._id).toArray();
   assert.deepEqual(drafts.sort(), ['putos-bares', 'suelto']);
 
@@ -86,12 +86,12 @@ test('cut halfway and repeated', async () => {
   await write('portfolio/blog', 'a file where the folder goes'); // fails at the last step
   await assert.rejects(migrate(db, dirs));
   await noMarker();
-  assert.deepEqual(await totals(), [8, 7, 3]);
+  assert.deepEqual(await totals(), [8, 8, 3]);
   await content.updateOne({ _id: 'tags' }, { $set: { value: 'edited' } });
 
   await rm(file('portfolio/blog'));
   await migrate(db, dirs);
-  assert.deepEqual(await totals(), [8, 7, 3]);
+  assert.deepEqual(await totals(), [8, 8, 3]);
   assert.equal((await content.findOne({ _id: 'tags' }))?.value, 'edited'); // not overwritten
 });
 

@@ -50,6 +50,12 @@
         "external": true
       },
       {
+        "label": "LinkedIn",
+        "href": "https://www.linkedin.com/in/alejandro-propst-gonz%C3%A1lez-402204376/",
+        "icon": "/icons/svg/linkedin.svg",
+        "external": true
+      },
+      {
         "label": "Discord",
         "href": "https://discord.com/users/1000141861333258393",
         "icon": "/icons/svg/discord.svg",
@@ -467,7 +473,32 @@
         "ffmpeg",
         "GitHub Actions"
       ],
-      "repo": "https://github.com/propstgonz/Playlist2MP3"
+      "repo": "https://github.com/propstgonz/Playlist2MP3",
+      "image": "/img/projects/playlist.webp",
+      "doc": "## What it solves\n\nPlaylists live online, but sometimes you want the actual files on your computer, and keeping them up to date by hand is a chore.\n\nYou paste public playlist links in a local web page. From then on, a background program notices when a playlist changes on Spotify, downloads what is missing and, if you want an exact copy, deletes what you removed. Each playlist gets its own folder with the MP3s, the cover and an `.m3u` file in Spotify's order. No Spotify account is needed.\n\n## How a song reaches your folder\n\n```text\nSpotify playlist -> YouTube Music (then YouTube) -> checks -> MP3 with tags\n```\n\nThe program searches YouTube Music first and regular YouTube if nothing there is faithful. Each candidate is checked on duration, title and artist. yt-dlp downloads the winner and converts it to MP3.\n\nTwo checks run at different speeds. A tiny request per playlist every 30 seconds asks only whether something changed. A full check of everything runs every 24 hours.\n\n## Decisions worth explaining\n\n**Skipping beats guessing.** With strict matching on, which is the default, a song without a faithful version is skipped and retried later. Live takes, covers, remixes, karaoke and sped-up edits are refused unless the Spotify track is one of those.\n\n**It only touches what it manages.** Each folder keeps a hidden index of the MP3s the program is responsible for. Anything outside that index is never renamed, retagged or deleted.\n\n**When in doubt, nothing is deleted.** If the full list from Spotify is unavailable or comes back empty, no file is removed in that cycle.\n\n**Deletions are shown first.** A change made in the web page that would delete files lists them and waits for confirmation.\n\n## Run it\n\nYou need Docker. The start file builds the container and asks where the music goes.\n\n```bash\ngit clone https://github.com/propstgonz/Playlist2MP3.git\ncd Playlist2MP3\n./start.sh      # start.cmd on Windows\n```\n\nThen open `http://127.0.0.1:8006` and paste your playlist links. The web page and the start files' messages are in Spanish.\n\n## Settings you may want to change\n\n| Option | Default | What it does |\n|---|---|---|\n| `defaults.mode` | `mirror` | Exact copy. With `incremental` it only adds, never deletes. |\n| `audio.quality` | `best` | VBR V0, or a fixed bitrate from 64k to 320k. |\n| `concurrency` | `2` | Songs downloaded at the same time, from 1 to 16. |\n| `matching.durationToleranceSec` | `7` | Maximum difference in seconds from the Spotify duration. |\n| `dryRun` | `false` | Reports what would happen and changes nothing. |\n\n## Limits\n\n- It only reads public playlists. \"Liked Songs\" has no link, so it cannot be used.\n- MP3s already in a folder whose names match songs in the playlist are adopted as managed files. In mirror mode they are deleted if the song leaves the playlist.\n- It relies on how the public pages of Spotify and YouTube work today. If they change, it may stop until it is updated.\n- Access from your local network has a password but uses plain HTTP. It is not meant for the internet.\n- It is meant for personal copies of playlists you already have legitimate access to. It is not affiliated with Spotify or YouTube.\n"
+    },
+    {
+      "slug": "homelab",
+      "name": "Homelab",
+      "tagline": "The server at home that runs this site and everything around it.",
+      "description": "A single machine at home running personal services in Docker containers, with a reverse proxy in front, automated builds and monitoring.",
+      "highlights": [
+        "Services run in Docker containers, defined with Docker Compose and grouped by purpose.",
+        "Traefik sends each request to the right container and handles HTTPS.",
+        "Prometheus and Grafana watch the machine, and scheduled checks send an email only when something is wrong."
+      ],
+      "stack": [
+        "Ubuntu Server",
+        "Docker",
+        "Traefik",
+        "Jenkins",
+        "Prometheus",
+        "Grafana",
+        "WireGuard"
+      ],
+      "image": "/icons/stack/servers.svg",
+      "doc": "## What it is\n\nA single server at home that runs personal services in place of rented or third-party ones: email, a password manager, media streaming, file sharing, workflow automation, a VPN, websites, databases, Discord bots and, when wanted, game servers.\n\n## Hardware\n\n| Component | Detail |\n|---|---|\n| Processor | Intel Xeon E5-2660 v2, 10 cores and 20 threads |\n| Memory | 32 GB DDR3 |\n| System disk | SSD |\n| Data disks | Two 1 TB drives mirrored (RAID 1), with Btrfs |\n| Graphics | NVIDIA GeForce GTX 750 |\n\nThe system lives on the SSD. Data whose integrity matters, such as databases, mail and shared files, lives on the mirrored drives.\n\n## How it is organised\n\nServices run as Docker containers on Ubuntu Server, defined with Docker Compose and grouped by purpose. Portainer gives a graphical view of them.\n\nTraefik sits in front of the web services as a reverse proxy. It handles HTTPS and sends each request to the right container according to the host name. Jenkins builds and deploys some of the projects.\n\nServices that are not needed all the time, such as game servers, stay defined but stopped, and are started on demand.\n\n## Monitoring\n\nPrometheus collects metrics from the machine and from each container, and Grafana displays them. A small helper restarts containers that report themselves as unhealthy.\n\nScheduled scripts check things such as disk health, free space and container status. They send an email only when something is wrong.\n\n## Decisions worth explaining\n\n**Watch the backup, not only its errors.** An earlier backup tool stopped running after a system upgrade. It only reported failures, so its silence looked like success. Now a separate daily check sends an email if the newest copy is too old.\n\n**Snapshots that share unchanged files.** Each backup copy can be browsed as a complete one, but only what changed takes new space.\n\n**VPN for remote access.** WireGuard is the preferred way to reach the home network from outside.\n\n## Limits\n\n- It is one machine. If it or the home connection is down, the services are down.\n- Mirrored disks protect against a drive failure, not against deleting the wrong file.\n",
+      "draft": true
     },
     {
       "slug": "winpla",
@@ -486,7 +517,9 @@
         "Win32 API",
         "Batch"
       ],
-      "repo": "https://github.com/propstgonz/winpla-manager"
+      "repo": "https://github.com/propstgonz/winpla-manager",
+      "image": "/icons/stack/powershell.png",
+      "doc": "## What it solves\n\nAfter signing in to Windows, programs open wherever they like, often on the wrong monitor. WinPla stores one rule per program (which monitor, and how) and applies them after every sign-in.\n\nA window can be placed maximized, at its normal size, or at an exact position and size. To fill in an exact position, move the window where you want it and click **Use the window's current position**.\n\n## What happens at sign-in\n\nWindows starts WinPla in the background, with no window and no tray icon. For five minutes it checks once per second for windows of the programs in your rules, places them, and then closes itself. Nothing stays running.\n\n## Decisions worth explaining\n\n**It insists, then lets go.** Many programs restore their own last position just after they appear. WinPla keeps checking a window until it has stayed in place for three checks in a row, and gives up after 15 attempts. After that you can move the window freely.\n\n**PowerShell instead of an .exe.** Smart App Control in Windows 11 blocks unsigned executables built locally. So a PowerShell 7 script compiles the C# sources in memory and runs them. The price is that opening the program takes a couple of seconds.\n\n**Monitors are recognised by device ID.** Windows can renumber monitors, so numbers and names are only used for display.\n\n**Rules match the program's file name, not its path,** because paths change when programs update.\n\n## Install it\n\nYou need Windows 10 or 11 and PowerShell 7. Paste this in PowerShell or Terminal:\n\n```powershell\nirm https://raw.githubusercontent.com/propstgonz/winpla-manager/main/install.ps1 | iex\n```\n\nThis runs a script straight from the repository, so read [install.ps1](https://github.com/propstgonz/winpla-manager/blob/main/install.ps1) first if you prefer. Then tick **Start with Windows** in the program. Until you do, nothing happens at sign-in. Running the same command again updates WinPla and keeps your rules.\n\n## Settings\n\n| Setting | Where | What it does |\n|---|---|---|\n| Start with Windows | Program window | Runs WinPla when you sign in. |\n| Place windows automatically at sign-in | Program window | Turns placement off without removing the startup entry. |\n| `WatchSeconds` | `config.json` | How long it watches after sign-in. Default 300. |\n\n**Apply rules now** places the windows that are already open and reports the result for each one, which is a quick way to test a rule.\n\n## Known limitations\n\n- A window that appears after the watch time ends is not placed.\n- Programs running as administrator cannot be moved. WinPla reports it.\n- All windows of a program go to the same place. You cannot target one window by its title.\n- Some programs show their window from a different executable (Steam is one). Pick them from the list of open windows.\n- Microsoft Store apps are not in the startup list, and some of them cannot be told apart.\n- Windows on other virtual desktops are not seen until you switch to that desktop.\n- Plugging a monitor into a different port may mean choosing it again.\n"
     },
     {
       "slug": "propstgonz-baronette-es",
@@ -508,7 +541,8 @@
       ],
       "repo": "https://github.com/propstgonz/propstgonz-portfolio",
       "extraRepo": "https://github.com/propstgonz/propstgonz-portfolio-backend",
-      "live": "https://propstgonz.baronette.es"
+      "live": "https://propstgonz.baronette.es",
+      "image": "/img/projects/web.webp"
     },
     {
       "slug": "perezpladur-com",
@@ -525,7 +559,8 @@
         "JavaScript",
         "CSS"
       ],
-      "live": "https://perezpladur.com/"
+      "live": "https://perezpladur.com/",
+      "image": "/img/projects/perez.webp"
     },
     {
       "slug": "munozengineer-com",
@@ -542,7 +577,8 @@
         "CSS",
         "WebP"
       ],
-      "live": "https://munozengineer.com/"
+      "live": "https://munozengineer.com/",
+      "image": "/img/projects/munoz.webp"
     },
     {
       "slug": "fast-dockerized-mailserver",
@@ -562,7 +598,9 @@
         "OpenDKIM",
         "SpamAssassin"
       ],
-      "repo": "https://github.com/propstgonz/fast-dockerized-mailserver"
+      "repo": "https://github.com/propstgonz/fast-dockerized-mailserver",
+      "image": "/icons/stack/postfix.png",
+      "doc": "## What it is\n\nA Docker Compose file and a written guide to host email on your own domain and server. It uses the existing [docker-mailserver](https://docker-mailserver.github.io/docker-mailserver/) image, which brings Postfix and Dovecot. This repository is the deployment recipe, not a mail server of its own.\n\n## What you need\n\n- A domain name with access to its DNS records.\n- A server, ideally with a fixed public IP address.\n- Docker and Docker Compose.\n- A TLS certificate and its key.\n- Basic command line skills.\n\nThe mail ports must be open in the firewall:\n\n| Port | Use |\n|---|---|\n| 25 | SMTP, mail from other servers |\n| 587 | Sending from your mail client (STARTTLS) |\n| 143 | IMAP |\n| 993 | IMAP over TLS |\n\n## Run it\n\n```bash\ngit clone https://github.com/propstgonz/fast-dockerized-mailserver\ncd fast-dockerized-mailserver\n```\n\nReplace `{your-domain}` with your domain in `docker-compose.yml` and in the files under `config/`. Put `fullchain.pem` and `server.key` in `config/certs/`. Then start the server and create a mailbox:\n\n```bash\ndocker compose up -d\ndocker exec -it mailserver setup email add user@example.com <password>\n```\n\n## DNS records\n\nOther servers decide whether to trust your mail partly from these records.\n\n| Record | Purpose |\n|---|---|\n| A | Points the mail host name to your server. |\n| MX | Says which host receives mail for the domain. |\n| SPF | Lists who may send mail for the domain. |\n| DKIM | Publishes the key that verifies your signatures. |\n| DMARC | Tells receivers what to do when checks fail. |\n\nDKIM keys are generated with `docker exec -it mailserver setup config dkim`. The guide suggests starting DMARC with `p=none` and tightening it once mail is flowing correctly.\n\n## Choices in the configuration\n\nThe environment file turns on SpamAssassin for spam and ClamAV for viruses. The certificate is provided by you (`SSL_TYPE=manual`), and the certificate and key are mounted read-only.\n\n## Limits\n\n- Getting and renewing certificates is not covered.\n- There is no webmail in this setup.\n- The Compose file uses the `latest` image tag, so an update can change behaviour. Check the upstream notes before pulling.\n- Backups are up to you. Include both the mail volume and the state folder defined in the Compose file.\n- Following the guide does not guarantee delivery. Test with a tool such as [Mail Tester](https://www.mail-tester.com).\n"
     },
     {
       "slug": "dockerized-wake-on-lan-service",
@@ -580,7 +618,9 @@
         "Docker Compose",
         "etherwake"
       ],
-      "repo": "https://github.com/propstgonz/dockerized-wake-on-lan-service"
+      "repo": "https://github.com/propstgonz/dockerized-wake-on-lan-service",
+      "image": "/icons/stack/docker-logo.png",
+      "doc": "## What it solves\n\nA home server that is off stays off until someone presses the button. Wake-on-LAN lets another device on the same network switch it on by sending a \"magic packet\". This service does that automatically when the machine stops answering.\n\nIt has to run on a second device that stays on, in the same local network as the machine it watches.\n\n## How it works\n\n```text\nping the machine\n  answers       -> wait and try again\n  no answer     -> send the magic packet with etherwake, wait and try again\n```\n\nIt is one small Python script in a container. By default it pings every 30 seconds. The log records when the machine stops answering and when it comes back.\n\n## Decisions worth explaining\n\n**Host networking.** The magic packet has to reach the local network directly, so the container uses the host's network instead of Docker's own.\n\n**Privileged container.** Compose runs it with `privileged: true` so that `etherwake` can send raw packets. That gives the container broad access to the host, which is worth knowing before you run it.\n\n**Keep sending.** There is no retry limit. The packet is sent on every check for as long as the machine does not answer.\n\n## Run it\n\nYou need Docker and Docker Compose on a Linux host, and Wake-on-LAN enabled in the target machine's BIOS or UEFI.\n\n```bash\ngit clone https://github.com/propstgonz/dockerized-wake-on-lan-service\ncd dockerized-wake-on-lan-service\n```\n\nCreate a `.env` file with your values, then start it:\n\n```bash\ndocker compose up -d --build\ndocker compose logs -f\n```\n\n## Settings\n\n| Variable | Required | What it is |\n|---|---|---|\n| `TARGET_IP` | Yes | IPv4 address of the machine to watch. |\n| `TARGET_MAC` | Yes | MAC address that receives the magic packet. |\n| `CHECK_INTERVAL` | No | Seconds between checks. Default 30. |\n| `WOL_INTERFACE` | No | Network interface to send the packet from. |\n\n## Limits\n\n- It cannot tell a machine that was shut down on purpose from one that failed. It will try to switch it on either way. Stop the service before planned maintenance.\n- A single unanswered ping counts as offline.\n- The target must reply to ping. If its firewall blocks it, it will look offline all the time.\n- One container watches one machine.\n- Whether a machine can wake after a power cut depends on its hardware and BIOS settings.\n- It does not check that the packet worked. It only pings again on the next round.\n"
     }
   ],
   "posts": {

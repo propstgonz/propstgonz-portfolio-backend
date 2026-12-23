@@ -146,10 +146,10 @@ test('project documentation and order', async () => {
 
   const list = (await call('GET', '/projects')).body;
   assert.equal(list.at(-1).slug, 'p');
-  assert.deepEqual([list.at(-1).hasDoc, 'doc' in list.at(-1), list[0].hasDoc], [true, false, false]);
+  assert.deepEqual([list.at(-1).hasDoc, 'doc' in list.at(-1), list.find((item: { slug: string }) => item.slug === 'perezpladur-com').hasDoc], [true, false, false]);
   assert.equal((await call('GET', '/projects/p')).body.doc, '# Manual');
 
-  const slugs = list.map((item: { slug: string }) => item.slug).reverse();
+  const slugs = (await call('GET', '/admin/projects', { headers })).body.map((item: { slug: string }) => item.slug).reverse();
   assert.equal((await call('PUT', '/admin/projects-order', { headers, body: { slugs: slugs.slice(1) } })).status, 400);
   assert.equal((await call('PUT', '/admin/projects-order', { headers, body: { slugs } })).status, 200);
   assert.equal((await call('GET', '/projects')).body[0].slug, 'p');
