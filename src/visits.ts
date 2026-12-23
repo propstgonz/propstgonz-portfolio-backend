@@ -1,0 +1,89 @@
+// What the banner promises is guaranteed here: from everyone only the full IP, the date and
+// the page. Where they came from, browser, system and session only with consent.
+// The user agent is never stored: it is only read to tell bots apart.
+import { isIP } from 'node:net';
+import type { RequestHandler } from 'express';
+import type { Db } from 'mongodb';
+import { collections, type Visit } from './db.ts';
+
+const SITE_HOST = 'propstgonz.baronette.es'; // a referrer from here is internal navigation
+
+const BOT = /bot|crawl|spider|slurp|curl|wget|python|headless|preview|monitor|uptime|lighthouse|http[-_ ]?client|okhttp|axios|node-fetch|libwww|scrapy|facebookexternalhit/i;
+
+// parseUserAgent and referrerHost come from the web (src/lib/metrics.ts)
+function parseUserAgent(ua: string): { browser: string; os: string } {
+  const browser = /\bEdg\//.test(ua)
+    ? 'Edge'
+    : /\bOPR\/|\bOpera\b/.test(ua)
+      ? 'Opera'
+      : /\bFirefox\//.test(ua)
+        ? 'Firefox'
+        : /\bChrome\//.test(ua)
+          ? 'Chrome'
+          : /\bSafari\//.test(ua)
+            ? 'Safari'
+            : 'other';
+
+  const os = /\bWindows\b/.test(ua)
+    ? 'Windows'
+    : /\bAndroid\b/.test(ua)
+      ? 'Android'
+      : /\biPhone\b|\biPad\b|\biPod\b/.test(ua)
+        ? 'iOS'
+        : /\bMacintosh\b|\bMac OS X\b/.test(ua)
+          ? 'macOS'
+          : /\bLinux\b/.test(ua)
+            ? 'Linux'
+            : 'other';
+
+  return { browser, os };
+}
+
+// Empty for no referrer, an unreadable one or the site itself
+function referrerHost(referrer: string): string {
+  try {
+    const host = new URL(referrer).hostname.replace(/^www\./, '');
+    return host === SITE_HOST ? '' : host;
+  } catch {
+    return '';
+  }
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+// Without query, control characters or endless length
+export const cleanPath = (value: unknown) =>
+  text(value).startsWith('/') ? text(value).split(/[?#]/)[0].replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 200) : '/';
+
+// false: the IP is not valid and nothing is stored
+export async function recordVisit(db: Db, input: Record<string, unknown>, now = new Date()): Promise<boolean> {
+  const { visits, visitors } = collections(db);
+  const ip = text(input.ip);
+  if (!isIP(ip)) return false;
+
+  const ua = text(input.userAgent);
+  const kind = input.lan === true ? 'lan' : !ua || BOT.test(ua) ? 'bot' : 'human';
+  const visit: Visit = { at: now, ip, path: cleanPath(input.path), kind };
+  if (input.consent === true) {
+    Object.assign(visit, parseUserAgent(ua));
+    visit.referrer = referrerHost(text(input.referrer)) || undefined;
+    visit.session = text(input.session).replace(/[^\w-]/g, '').slice(0, 64) || undefined;
+  }
+  await visits.insertOne(visit);
+
+  if (kind === 'human') {
+    await visitors.updateOne(
+      { _id: ip },
+      { $inc: { count: 1 }, $max: { lastSeen: now }, $setOnInsert: { firstSeen: now } },
+      { upsert: true },
+    );
+  }
+  return true;
+}
+
+export function visit(db: Db): RequestHandler {
+  return async (req, res) => {
+    if (await recordVisit(db, req.body ?? {})) res.status(204).end();
+    else res.status(400).json({ error: 'Invalid IP address' });
+  };
+}

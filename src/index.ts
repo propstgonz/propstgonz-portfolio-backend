@@ -7,6 +7,7 @@ import { collections, createClient, createIndexes, type Project } from './db.ts'
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
 import { Invalid } from './schema.ts';
+import { visit } from './visits.ts';
 
 const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
 const { PORTFOLIO_DIR = '/portfolio', LEGACY_DIR = '/legacy' } = process.env;
@@ -123,6 +124,7 @@ app.post('/counter', async (_req, res) => {
 
 app.post('/contact', contact);
 app.post('/login', express.json(), login(db));
+app.post('/visits', express.json(), visit(db));
 app.use('/admin', requireSession(db), adminRouter(db, PORTFOLIO_DIR, BUCKET_URL));
 
 app.use((_req, res) => {

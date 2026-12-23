@@ -16,6 +16,20 @@ export type Project = { _id: string; order: number; draft: boolean; [field: stri
 export type User = { _id: string; salt: string; hash: string; N: number; r: number; p: number };
 export type Session = { _id: string; user: string; expiresAt: Date }; // _id: sha256 of the token
 
+export type Visit = {
+  _id?: string; // only set for the imported history
+  at: Date;
+  ip: string;
+  path: string;
+  kind: 'human' | 'bot' | 'lan';
+  // Only with consent
+  referrer?: string;
+  browser?: string;
+  os?: string;
+  session?: string;
+};
+export type Visitor = { _id: string; count: number; firstSeen?: Date; lastSeen: Date }; // _id: IP
+
 export function createClient(url: string): MongoClient {
   // ignoreUndefined: a post without pubDate is stored without it, not as null
   return new MongoClient(url, { ignoreUndefined: true, serverSelectionTimeoutMS: 5000 });
@@ -29,6 +43,8 @@ export function collections(db: Db) {
     settings: db.collection<{ _id: string; count?: number; at?: Date }>('settings'),
     users: db.collection<User>('users'),
     sessions: db.collection<Session>('sessions'),
+    visits: db.collection<Visit>('visits'),
+    visitors: db.collection<Visitor>('visitors'),
     // Old collection, read only: it is the way back
     blogposts: db.collection<{ url: string }>('blogposts'),
   };
@@ -36,6 +52,10 @@ export function collections(db: Db) {
 
 // Safe to repeat on every start
 export async function createIndexes(db: Db): Promise<void> {
-  const { sessions } = collections(db);
+  const { sessions, visits, visitors } = collections(db);
+  const year = 365 * 24 * 60 * 60;
   await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  // Visits, and the IPs not seen again, are dropped after a year
+  await visits.createIndex({ at: 1 }, { expireAfterSeconds: year });
+  await visitors.createIndex({ lastSeen: 1 }, { expireAfterSeconds: year });
 }

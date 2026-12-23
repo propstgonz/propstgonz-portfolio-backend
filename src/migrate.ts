@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { access, copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import type { Db } from 'mongodb';
 import { collections } from './db.ts';
 import { parseFrontmatter, slugFromUrl, writeMarkdownCopy } from './posts.ts';
+import { cleanPath } from './visits.ts';
 
 type Seed = {
   content: Record<string, unknown>;
@@ -19,6 +21,7 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
   const done = await settings.findOne({ _id: 'migration' });
   // Read and checked before anything is written to Mongo
   const found = done ? [] : await readPosts(db, dirs.portfolioDir);
+  const metrics = done ? undefined : await readMetrics(dirs.legacyDir);
 
   // Every start: picks up the clicks made on the old web between the two deploys
   const count = await readOldCounter(dirs.legacyDir, !done);
@@ -35,6 +38,7 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
 
   await importPosts(db, dirs.portfolioDir, found);
   for await (const post of posts.find()) await writeMarkdownCopy(dirs.portfolioDir, post);
+  if (metrics) await importMetrics(db, metrics);
 
   await settings.insertOne({ _id: 'migration', at: new Date() });
   console.log('Migration done');
@@ -134,4 +138,60 @@ async function copyOnce(from: string, to: string): Promise<void> {
   await mkdir(path.dirname(to), { recursive: true });
   await copyFile(from, `${to}.tmp`);
   await rename(`${to}.tmp`, to);
+}
+
+// metrics.json of the old web (src/lib/metrics.ts). It only tracked who had accepted the banner
+type OldVisit = { timestamp: string; ip: string; path: string; referrer: string; browser: string; os: string; session: string };
+type OldMetrics = {
+  log: OldVisit[];
+  perIp: Record<string, { count: number; firstSeen?: string; lastSeen: string }>;
+  lastReportAt: string;
+  previous: { views: number; visitors: number } | null;
+};
+
+// Writes nothing. It may never have existed; if it is there, it has to be readable
+async function readMetrics(legacyDir: string): Promise<OldMetrics | undefined> {
+  const file = path.join(legacyDir, 'metrics.json');
+  try {
+    const data: OldMetrics = JSON.parse(await readFile(file, 'utf8'));
+    const isDate = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+    const ok =
+      Array.isArray(data.log) &&
+      data.log.every((entry) => isDate(entry.timestamp) && typeof entry.ip === 'string') &&
+      Object.values(data.perIp).every((stats) => Number.isInteger(stats.count) && isDate(stats.lastSeen)) &&
+      (!data.previous || isDate(data.lastReportAt));
+    if (!ok) throw new Error('it does not have the expected format');
+    return data;
+  } catch (err) {
+    const { code, message } = err as NodeJS.ErrnoException;
+    if (code !== 'ENOENT') throw new Error(`Cannot read the old visit history ${file}: ${message}`);
+    console.warn(`No old visit history to import: ${file} does not exist`);
+  }
+}
+
+async function importMetrics(db: Db, { log, perIp }: OldMetrics): Promise<void> {
+  const { visits, visitors } = collections(db);
+
+  const newVisits = log.map(({ timestamp, ip, path: page, referrer, browser, os, session }) => {
+    // Same entry, same _id: running this again adds nothing
+    const _id = createHash('sha256').update([timestamp, ip, page, session].join('\n')).digest('hex');
+    const doc = {
+      at: new Date(timestamp),
+      ip,
+      path: cleanPath(page),
+      kind: 'human' as const,
+      referrer: referrer && referrer !== 'internal' ? referrer : undefined,
+      browser: browser || undefined,
+      os: os || undefined,
+      session: session || undefined,
+    };
+    return { updateOne: { filter: { _id }, update: { $setOnInsert: doc }, upsert: true } };
+  });
+  if (newVisits.length) await visits.bulkWrite(newVisits);
+
+  for (const [ip, { count, firstSeen, lastSeen }] of Object.entries(perIp)) {
+    const doc = { count, firstSeen: firstSeen ? new Date(firstSeen) : undefined, lastSeen: new Date(lastSeen) };
+    await visitors.updateOne({ _id: ip }, { $setOnInsert: doc }, { upsert: true });
+  }
+  console.log(`Imported ${log.length} visits and ${Object.keys(perIp).length} IPs from the old web`);
 }
