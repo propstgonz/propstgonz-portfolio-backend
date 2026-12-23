@@ -53,7 +53,8 @@ services:
       - traefik-net
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.bucket.rule=Host(`bucket.baronette.es`)"
+      # The old posts are .md files here, drafts included: only the images are public
+      - "traefik.http.routers.bucket.rule=Host(`bucket.baronette.es`) && !PathRegexp(`(?i)[.]md$$`)"
       - "traefik.http.routers.bucket.entrypoints=websecure"
       - "traefik.http.routers.bucket.tls=true"
       - "traefik.http.services.bucket.loadbalancer.server.port=80"
