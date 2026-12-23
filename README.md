@@ -77,8 +77,8 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | `POST /counter` | Suma 1 y devuelve `{count}` |
 | `POST /contact` | `{name, email, message, file?: {name, size}}` y cabecera `x-client-ip` → 201 `{id, uploadToken?}`. Máximo 3 mensajes cada 10 minutos por IP |
 | `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca; 429 si el trozo anterior del mismo mensaje sigue subiendo; 507 si ya no cabe (la subida se borra) |
-| `POST /visits` | `{ip, path, lan, consent, userAgent, referrer, session}` → 204 |
-| `POST /visits/consent` | `{ip, path, userAgent, referrer, session}` → 204. Al aceptar el aviso: completa la última visita de esa IP y página (de la última hora) |
+| `POST /visits` | `{id?, ip, path, lan, consent, userAgent, referrer, session}` → 204. `id`: un UUID de esa visita |
+| `POST /visits/consent` | `{visit, ip, userAgent, referrer, session}` → 204. Al aceptar el aviso: completa la visita con ese `id`, si es de esa IP, humana, sin completar y de la última hora |
 | `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
 
 Los límites por IP cuentan una IPv6 por su red `/64`.

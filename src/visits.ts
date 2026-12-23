@@ -6,6 +6,8 @@ import type { RequestHandler } from 'express';
 import type { Db } from 'mongodb';
 import { collections, type Visit } from './db.ts';
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 // A referrer from the site itself is internal navigation
 const siteHost = () => new URL(process.env.SITE_URL || 'https://propstgonz.baronette.es').hostname;
 
@@ -72,6 +74,8 @@ export async function recordVisit(db: Db, input: Record<string, unknown>, now = 
   const ua = text(input.userAgent);
   const kind = input.lan === true ? 'lan' : !ua || BOT.test(ua) ? 'bot' : 'human';
   const visit: Visit = { at: now, ip, path: cleanPath(input.path), kind };
+  // the web names each page view, so that accepting can find it again
+  if (UUID.test(text(input.id))) visit._id = text(input.id);
   if (input.consent === true) Object.assign(visit, consented(input));
   await visits.insertOne(visit);
 
@@ -86,17 +90,16 @@ export async function recordVisit(db: Db, input: Record<string, unknown>, now = 
 }
 
 // The page where the banner is accepted was counted before, without details: this fills in
-// that visit. Nothing is created. false: the IP is not valid
+// that visit, the one with the id the page carried. Nothing is created. false: the IP is not valid
 export async function completeVisit(db: Db, input: Record<string, unknown>, now = new Date()): Promise<boolean> {
   const ip = text(input.ip);
   if (!isIP(ip)) return false;
 
   const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
   // browser: only stored with consent, so a visit without it has no details yet
-  await collections(db).visits.findOneAndUpdate(
-    { ip, path: cleanPath(input.path), kind: 'human', browser: { $exists: false }, at: { $gte: hourAgo } },
+  await collections(db).visits.updateOne(
+    { _id: text(input.visit), ip, kind: 'human', browser: { $exists: false }, at: { $gte: hourAgo } },
     { $set: consented(input) },
-    { sort: { at: -1 } },
   );
   return true;
 }

@@ -17,7 +17,7 @@ export type User = { _id: string; salt: string; hash: string; N: number; r: numb
 export type Session = { _id: string; user: string; expiresAt: Date }; // _id: sha256 of the token
 
 export type Visit = {
-  _id?: string; // only set for the imported history
+  _id?: string; // the id of the page view; older visits have the one Mongo gave them
   at: Date;
   ip: string;
   path: string;

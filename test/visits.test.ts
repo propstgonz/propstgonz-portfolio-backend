@@ -1,5 +1,6 @@
 // Needs the local test Mongo.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -61,25 +62,39 @@ test('bots and LAN are told apart and do not count as visitors; a bad IP is refu
   assert.equal(await recordVisit(db, { ...visit, ip: '2001:db8::1' }), true);
 });
 
-test('accepting later fills in the last visit of that page, and creates nothing', async () => {
+test('accepting later fills in the visit of that page view, and no other', async () => {
   const now = new Date();
   const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
-  await recordVisit(db, visit, ago(90)); // too old
-  await recordVisit(db, visit, ago(30));
-  await recordVisit(db, visit, ago(10)); // the one
-  await recordVisit(db, { ...visit, path: '/other' }, ago(1));
-  await recordVisit(db, { ...visit, userAgent: 'curl/8' }, ago(1));
+  const [a, b, old, bot] = Array.from({ length: 4 }, () => randomUUID());
+  // A opens a page; B, behind the same IP, opens it too and declines
+  await recordVisit(db, { ...visit, id: a }, ago(10));
+  await recordVisit(db, { ...visit, id: b }, ago(5));
+  await recordVisit(db, { ...visit, id: old }, ago(90));
+  await recordVisit(db, { ...visit, id: bot, userAgent: 'curl/8' }, ago(1));
+  const accept = (id: string, ip = visit.ip) =>
+    completeVisit(db, { visit: id, ip, userAgent: CHROME, referrer: visit.referrer, session: visit.session }, now);
+  const all = () => visits.find({}, { sort: { at: 1 } }).toArray();
+  const before = await all();
 
-  assert.equal(await completeVisit(db, visit, now), true);
-  const filled = await visits.find({ browser: { $exists: true } }, { projection: { _id: 0 } }).toArray();
-  const base = { at: ago(10), ip: visit.ip, path: '/blog', kind: 'human' };
-  assert.deepEqual(filled, [{ ...base, browser: 'Chrome', os: 'Windows', referrer: 'google.com', session: 'abc-123' }]);
-  assert.equal(await visits.countDocuments(), 5);
-  assert.equal((await visitors.findOne())?.count, 4);
+  for (const [id, ip] of [[a, '198.51.100.9'], [old], [bot], ['nothing'], [undefined as unknown as string]]) {
+    assert.equal(await accept(id, ip), true);
+  }
+  assert.deepEqual(await all(), before);
+  assert.equal(await accept(a, 'unknown'), false);
 
-  assert.equal(await completeVisit(db, { ...visit, ip: '198.51.100.9' }, now), true);
-  assert.equal(await visits.countDocuments(), 5);
-  assert.equal(await completeVisit(db, { ...visit, ip: 'unknown' }, now), false);
+  await accept(a);
+  const filled = { _id: a, at: ago(10), ip: visit.ip, path: '/blog', kind: 'human', browser: 'Chrome', os: 'Windows', referrer: 'google.com', session: 'abc-123' };
+  const after = await all();
+  assert.deepEqual(after, before.map((v) => (v._id === a ? filled : v)));
+
+  await completeVisit(db, { visit: a, ip: visit.ip, userAgent: 'Firefox/1', referrer: 'https://x.test/' }, now);
+  assert.deepEqual(await all(), after);
+  assert.equal((await visitors.findOne())?.count, 3);
+});
+
+test('only a UUID names a visit', async () => {
+  await recordVisit(db, { ...visit, id: 'not-a-uuid' });
+  assert.equal(typeof (await visits.findOne())!._id, 'object'); // the one Mongo gives
 });
 
 test('old metrics.json: imported once, never modified, broken is an error', async () => {
