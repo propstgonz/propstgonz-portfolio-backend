@@ -174,16 +174,12 @@
           {
             "label": "Resolution",
             "value": "1366×768"
-          },
-          {
-            "label": "Local IP",
-            "value": "192.168.1.xxx/24 (wlp1s0)"
           }
         ]
       },
       {
         "id": "server",
-        "name": "propstgonz@propstgserver",
+        "name": "propstgonz@homelab",
         "os": "Ubuntu 26.04 Server LTS (Resolute Raccoon)",
         "role": "Homelab / Self-hosting",
         "color": "#E95420",
@@ -206,11 +202,7 @@
           },
           {
             "label": "Storage",
-            "value": "58 GB (/) · 125 GB (/home) · 931 GB RAID (/media/raid, btrfs) · 245 GB (/var)"
-          },
-          {
-            "label": "Kernel",
-            "value": "7.0.0-29-generic"
+            "value": "447 GB SSD · 931 GB RAID 1 (btrfs)"
           },
           {
             "label": "Packages",
@@ -227,10 +219,6 @@
           {
             "label": "Stack",
             "value": "Docker · Traefik · Jenkins · Vaultwarden · Grafana · Prometheus · Mailserver · Game servers · Discord utils · VPN · +More stuff"
-          },
-          {
-            "label": "Local IP",
-            "value": "192.168.1.xxx/24 (enp6s0)"
           }
         ]
       }
@@ -497,8 +485,7 @@
         "WireGuard"
       ],
       "image": "/icons/stack/servers.svg",
-      "doc": "## What it is\n\nA single server at home that runs personal services in place of rented or third-party ones: email, a password manager, media streaming, file sharing, workflow automation, a VPN, websites, databases, Discord bots and, when wanted, game servers.\n\n## Hardware\n\n| Component | Detail |\n|---|---|\n| Processor | Intel Xeon E5-2660 v2, 10 cores and 20 threads |\n| Memory | 32 GB DDR3 |\n| System disk | SSD |\n| Data disks | Two 1 TB drives mirrored (RAID 1), with Btrfs |\n| Graphics | NVIDIA GeForce GTX 750 |\n\nThe system lives on the SSD. Data whose integrity matters, such as databases, mail and shared files, lives on the mirrored drives.\n\n## How it is organised\n\nServices run as Docker containers on Ubuntu Server, defined with Docker Compose and grouped by purpose. Portainer gives a graphical view of them.\n\nTraefik sits in front of the web services as a reverse proxy. It handles HTTPS and sends each request to the right container according to the host name. Jenkins builds and deploys some of the projects.\n\nServices that are not needed all the time, such as game servers, stay defined but stopped, and are started on demand.\n\n## Monitoring\n\nPrometheus collects metrics from the machine and from each container, and Grafana displays them. A small helper restarts containers that report themselves as unhealthy.\n\nScheduled scripts check things such as disk health, free space and container status. They send an email only when something is wrong.\n\n## Decisions worth explaining\n\n**Watch the backup, not only its errors.** An earlier backup tool stopped running after a system upgrade. It only reported failures, so its silence looked like success. Now a separate daily check sends an email if the newest copy is too old.\n\n**Snapshots that share unchanged files.** Each backup copy can be browsed as a complete one, but only what changed takes new space.\n\n**VPN for remote access.** WireGuard is the preferred way to reach the home network from outside.\n\n## Limits\n\n- It is one machine. If it or the home connection is down, the services are down.\n- Mirrored disks protect against a drive failure, not against deleting the wrong file.\n",
-      "draft": true
+      "doc": "## What it is\n\nA single server at home that runs personal services in place of rented or third-party ones: email, a password manager, media streaming, file sharing, workflow automation, a VPN, websites, databases, Discord bots and, when wanted, game servers.\n\n## Hardware\n\n| Component | Detail |\n|---|---|\n| Processor | Intel Xeon E5-2660 v2, 10 cores and 20 threads |\n| Memory | 32 GB DDR3 |\n| System disk | SSD |\n| Data disks | Two 1 TB drives mirrored (RAID 1), with Btrfs |\n| Graphics | NVIDIA GeForce GTX 750 |\n\nThe system lives on the SSD. Data whose integrity matters, such as databases, mail and shared files, lives on the mirrored drives.\n\n## How it is organised\n\nServices run as Docker containers on Ubuntu Server, defined with Docker Compose and grouped by purpose. Portainer gives a graphical view of them.\n\nTraefik sits in front of the web services as a reverse proxy. It handles HTTPS and sends each request to the right container according to the host name. Jenkins builds and deploys some of the projects.\n\nServices that are not needed all the time, such as game servers, stay defined but stopped, and are started on demand.\n\n## Monitoring\n\nPrometheus collects metrics from the machine and from each container, and Grafana displays them. A small helper restarts containers that report themselves as unhealthy.\n\nScheduled scripts check things such as disk health, free space and container status. They send an email only when something is wrong.\n\n## Decisions worth explaining\n\n**Watch the backup, not only its errors.** An earlier backup tool stopped running after a system upgrade. It only reported failures, so its silence looked like success. Now a separate daily check sends an email if the newest copy is too old.\n\n**Snapshots that share unchanged files.** Each backup copy can be browsed as a complete one, but only what changed takes new space.\n\n**VPN for remote access.** WireGuard is the preferred way to reach the home network from outside.\n\n## Limits\n\n- It is one machine. If it or the home connection is down, the services are down.\n- Mirrored disks protect against a drive failure, not against deleting the wrong file.\n"
     },
     {
       "slug": "winpla",
