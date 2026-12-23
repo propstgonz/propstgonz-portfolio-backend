@@ -20,6 +20,20 @@ Los tests **borran** las bases que usan: por defecto `portfolio_test` y las que 
 `mongodb://prueba:prueba@localhost:27018/portfolio_test?authSource=admin`
 (se cambia con `TEST_DATABASE_URL`, y el nombre tiene que contener `test`).
 
+## Antes del primer despliegue
+
+Las carpetas del servidor tienen que existir y ser del usuario 1000, el del contenedor. En
+`bucket/` va el contenido de la carpeta `blog` que sirve hoy `bucket.baronette.es`:
+
+```sh
+sudo mkdir -p /home/propstgonz/portfolio/bucket /media/raid/database/portfolio-messages
+sudo cp -a /home/propstgonz/blog/. /home/propstgonz/portfolio/bucket/
+sudo chown -R 1000:1000 /home/propstgonz/portfolio /media/raid/database/portfolio-messages
+```
+
+`/media/raid/database/portfolio-counter` es la carpeta que ya usa la web antigua. Si el backend
+no puede escribir en alguna de las dos primeras, no arranca y el log dice el `chown` que falta.
+
 ## Variables
 
 | Variable | Para qué |
@@ -62,10 +76,12 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | `GET /counter` | `{count}` |
 | `POST /counter` | Suma 1 y devuelve `{count}` |
 | `POST /contact` | `{name, email, message, file?: {name, size}}` y cabecera `x-client-ip` → 201 `{id, uploadToken?}`. Máximo 3 mensajes cada 10 minutos por IP |
-| `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca |
-
+| `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca; 429 si el trozo anterior del mismo mensaje sigue subiendo; 507 si ya no cabe (la subida se borra) |
 | `POST /visits` | `{ip, path, lan, consent, userAgent, referrer, session}` → 204 |
+| `POST /visits/consent` | `{ip, path, userAgent, referrer, session}` → 204. Al aceptar el aviso: completa la última visita de esa IP y página (de la última hora) |
 | `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
+
+Los límites por IP cuentan una IPv6 por su red `/64`.
 
 ### Panel
 
@@ -100,25 +116,23 @@ solo llega un aviso, sin el texto. El adjunto se sube en trozos, hasta 3 GB.
 | `DELETE /admin/messages/:id` | Borra el mensaje y su fichero **sin papelera**, para liberar espacio |
 | `GET /admin/messages/:id/file` | Descarga (admite `Range`) |
 
-Para no llenar el disco: todos los adjuntos juntos no pasan de `MESSAGES_MAX_GB`, contando las
-subidas en marcha, y siempre quedan 10 GB libres (si no, 507; sin fichero siempre se acepta).
-Las subidas abandonadas se borran a las 2 horas.
+Para no llenar el disco: lo recibido de todos los adjuntos no pasa de `MESSAGES_MAX_GB` y siempre
+quedan 10 GB libres (si no, 507; sin fichero siempre se acepta). Se comprueba al empezar y en cada
+trozo: anunciar un fichero no reserva sitio.
 
-Antes del primer despliegue hay que crear la carpeta en el servidor:
-
-```sh
-sudo mkdir -p /media/raid/database/portfolio-messages
-sudo chown 1000:1000 /media/raid/database/portfolio-messages
-```
+Cada visitante tiene una sola subida a medias: al empezar otra se borra la anterior. Una subida a
+medias caduca a las 2 horas sin actividad o a las 24 de empezar (la limpieza pasa cada hora).
 
 ## Visitas y reporte
 
 De todos se guarda solo la IP completa, la fecha y la página. De dónde venía, navegador, sistema
-y sesión, solo con `consent: true`. El user-agent no se guarda nunca. Todo se borra al año.
+y sesión, solo con `consent: true` (o al aceptar después, con `/visits/consent`). El user-agent no
+se guarda nunca. Todo se borra al año.
 
 El lunes a partir de las 08:00 (hora de Madrid) se envía el reporte de la semana anterior, y de
-cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si el correo falla
-se reintenta cada 10 minutos, y las semanas perdidas con el servidor apagado se recuperan.
+cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si el correo de una
+semana falla, se siguen enviando las demás y esa se reintenta cada 10 minutos. Las semanas
+perdidas con el servidor apagado se recuperan.
 
 ## Migración
 
@@ -134,9 +148,12 @@ Se ejecuta sola al arrancar, antes de aceptar peticiones, y solo una vez
    fichero. Si no existe, avisa y sigue; si está corrupto, es un error.
 
 `blogposts` solo se lee: es la vuelta atrás. El proceso termina con un error, antes de escribir
-nada en Mongo, si falta la carpeta de posts o `counter.json`, si `metrics.json` está corrupto, si `blogposts` está vacía (suele ser
-un `DATABASE_URL` mal puesto) o si alguno de sus ficheros no existe o no tiene título. Si se
+nada en Mongo, si falta la carpeta de posts o `counter.json`, si `metrics.json` está corrupto, si
+`blogposts` está vacía (suele ser un `DATABASE_URL` mal puesto), si alguno de sus ficheros no existe
+o no tiene título, o si el nombre de un post lleva algo más que letras, números, `-` y `_`. Si se
 corta a medias, la migración se repite en el siguiente arranque sin duplicar ni pisar nada.
 
-Aparte, en **cada** arranque, si existe `counter.json` el contador sube hasta ese valor
-(nunca baja).
+Aparte, en **cada** arranque, para recoger lo que la web antigua apunte entre los dos despliegues:
+si existe `counter.json` el contador sube hasta ese valor (nunca baja), y si existe `metrics.json`
+se importan las visitas que falten (los totales por IP y del último reporte, solo en la migración).
+Un fichero corrupto después de migrar solo da un aviso.
