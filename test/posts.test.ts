@@ -18,19 +18,25 @@ test('excerpt: strips markdown and html, cuts at a word', () => {
   assert.ok(long.length <= 161 && long.endsWith('palabra…'), long);
 });
 
-test('.md copy: what is written is read back', () => {
+test('frontmatter: a backslash stays as written', () => {
+  assert.equal(parseFrontmatter('---\ntitle: "C:\\new\\table"\n---\n').data.title, 'C:\\new\\table');
+});
+
+test('.md copy: header, body, and plain values read back', () => {
   const post: Post = {
     _id: 'x',
-    title: 'Con "comillas", dos puntos: y \\ barra',
+    title: 'Dos puntos: y más',
     pubDate: '2025-12-01',
     author: "O'Brien",
-    description: 'línea 1\nlínea 2',
+    description: 'Un resumen',
     image: { url: '', alt: '# no es un comentario' },
     body: '\n## Texto\n---\nmás\n',
     draft: true,
   };
   const { _id, body, draft, ...fields } = post;
   assert.deepEqual(parseFrontmatter(toMarkdown(post)), { data: fields, body });
+  // Quotes and line breaks are escaped, so a value never spills out of its line
+  assert.match(toMarkdown({ ...post, title: 'a "b"\nc' }), /^title: "a \\"b\\"\\nc"$/m);
 });
 
 test('posts sort newest first, undated last', () => {

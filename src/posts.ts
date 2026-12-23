@@ -9,13 +9,9 @@ export type Frontmatter = Partial<Pick<Post, 'title' | 'pubDate' | 'author' | 'd
 function stripQuotes(value: string): string {
   const singleQuoted = value.match(/^'([^']*)'$/);
   if (singleQuoted) return singleQuoted[1];
-  const doubleQuoted = value.match(/^"(.*)"$/);
-  if (!doubleQuoted) return value;
-  try {
-    return JSON.parse(value); // undoes the escapes of our own .md copies
-  } catch {
-    return doubleQuoted[1].includes('"') ? value : doubleQuoted[1];
-  }
+  const doubleQuoted = value.match(/^"([^"]*)"$/);
+  if (doubleQuoted) return doubleQuoted[1];
+  return value;
 }
 
 export function parseFrontmatter(raw: string): { data: Frontmatter; body: string } {
