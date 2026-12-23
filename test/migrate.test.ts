@@ -153,8 +153,10 @@ test('after migrating, the old visit log is still imported; totals are not; brok
   await metrics([first, entry('/blog')], 5);
   await visitors.deleteMany({});
   await migrate(db, dirs);
+  await migrate(db, dirs);
   assert.equal(await visits.countDocuments(), 2);
-  assert.equal(await visitors.countDocuments(), 0);
+  // Only the new one counts, once: not the 5 of perIp
+  assert.equal((await visitors.findOne({ _id: '203.0.113.7' }))?.count, 1);
 
   const warn = t.mock.method(console, 'warn', () => {});
   await write('legacy/metrics.json', '{"log":');
@@ -180,6 +182,34 @@ test('private IPs of the old web are imported as LAN and are not visitors', asyn
   assert.deepEqual(await ips('lan'), [...lan].sort());
   assert.deepEqual(await ips('human'), [...people].sort());
   assert.deepEqual((await visitors.distinct('_id')).sort(), [...people].sort());
+});
+
+test('visits imported on a later start count for their IP like new ones, only once', async () => {
+  const { visits, visitors } = collections(db);
+  const day = 24 * 60 * 60 * 1000;
+  const ago = (days: number) => new Date(Date.now() - days * day);
+  const entry = (ip: string, days: number) => ({ ip, session: 's', path: '/', timestamp: ago(days).toISOString() });
+  await write('legacy/metrics.json', '{"log":[],"perIp":{}}');
+  await migrate(db, dirs);
+  await visitors.insertOne({ _id: '203.0.113.7', count: 4, firstSeen: ago(3), lastSeen: ago(1) });
+
+  const log = [
+    entry('203.0.113.7', 5), // older than what is known
+    entry('203.0.113.8', 2),
+    entry('203.0.113.8', 1),
+    entry('192.168.1.1', 1),
+    entry('203.0.113.9', 400), // already dropped by the TTL
+  ];
+  await write('legacy/metrics.json', JSON.stringify({ log, perIp: {} }));
+  await migrate(db, dirs);
+  await migrate(db, dirs);
+
+  assert.equal(await visits.countDocuments(), 4);
+  const seen = (await visitors.find().sort({ _id: 1 }).toArray()).map((v) => [v._id, v.count, v.firstSeen, v.lastSeen]);
+  const at = (i: number) => new Date(log[i].timestamp);
+  assert.deepEqual(seen.map((v) => v.slice(0, 2)), [['203.0.113.7', 5], ['203.0.113.8', 2]]);
+  assert.deepEqual(seen[0][2], at(0));
+  assert.deepEqual(seen[1].slice(2), [at(1), at(2)]);
 });
 
 test('after migrating: deleted projects stay deleted, the counter only goes up', async () => {

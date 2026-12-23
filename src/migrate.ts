@@ -29,7 +29,7 @@ export async function migrate(db: Db, dirs: { portfolioDir: string; legacyDir: s
   // Every start: picks up the clicks and visits of the old web between the two deploys
   const count = await readOldCounter(dirs.legacyDir, !done);
   if (count !== undefined) await settings.updateOne({ _id: 'clicks' }, { $max: { count } }, { upsert: true });
-  if (metrics) await importVisits(db, metrics.log);
+  if (metrics) await importVisits(db, metrics.log, Boolean(done));
 
   if (done) return;
 
@@ -195,8 +195,13 @@ async function readMetrics(legacyDir: string, required: boolean): Promise<OldMet
   }
 }
 
-async function importVisits(db: Db, log: OldVisit[]): Promise<void> {
-  const newVisits = log.map(({ timestamp, ip, path: page, referrer, browser, os, session }) => {
+// countVisitors: after the migration, a new visit also counts for its IP
+async function importVisits(db: Db, log: OldVisit[], countVisitors: boolean): Promise<void> {
+  const { visits, visitors } = collections(db);
+  // Older ones are dropped by the TTL index: importing them again would count them twice
+  const yearAgo = Date.now() - 365 * 24 * 60 * 60 * 1000;
+  const recent = log.filter(({ timestamp }) => Date.parse(timestamp) > yearAgo);
+  const newVisits = recent.map(({ timestamp, ip, path: page, referrer, browser, os, session }) => {
     // Same entry, same _id: running this again adds nothing
     const _id = createHash('sha256').update([timestamp, ip, page, session].join('\n')).digest('hex');
     const doc = {
@@ -212,8 +217,22 @@ async function importVisits(db: Db, log: OldVisit[]): Promise<void> {
     return { updateOne: { filter: { _id }, update: { $setOnInsert: doc }, upsert: true } };
   });
   if (!newVisits.length) return;
-  const { upsertedCount } = await collections(db).visits.bulkWrite(newVisits);
+  const { upsertedCount, upsertedIds } = await visits.bulkWrite(newVisits);
   if (upsertedCount) console.log(`Imported ${upsertedCount} visits from the old web`);
+  if (!countVisitors) return; // during the migration the totals come from perIp
+
+  // Only the ones just inserted
+  for (const index of Object.keys(upsertedIds)) {
+    const { ip, at, kind } = newVisits[Number(index)].updateOne.update.$setOnInsert;
+    if (kind !== 'human') continue;
+    // As in recordVisit; an old visit can also move firstSeen back
+    await visitors.updateOne(
+      { _id: ip },
+      { $inc: { count: 1 }, $max: { lastSeen: at }, $setOnInsert: { firstSeen: at } },
+      { upsert: true },
+    );
+    await visitors.updateOne({ _id: ip, firstSeen: { $gt: at } }, { $set: { firstSeen: at } });
+  }
 }
 
 // Only during the migration: afterwards these numbers belong to the backend

@@ -156,5 +156,5 @@ corta a medias, la migración se repite en el siguiente arranque sin duplicar ni
 
 Aparte, en **cada** arranque, para recoger lo que la web antigua apunte entre los dos despliegues:
 si existe `counter.json` el contador sube hasta ese valor (nunca baja), y si existe `metrics.json`
-se importan las visitas que falten (los totales por IP y del último reporte, solo en la migración).
+se importan las visitas que falten. Después de migrar, cada visita humana nueva suma además en los\ntotales de su IP; los de `metrics.json` (por IP y del último reporte) solo se leen en la migración.
 Un fichero corrupto después de migrar solo da un aviso.
