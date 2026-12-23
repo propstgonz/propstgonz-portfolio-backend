@@ -191,6 +191,18 @@ test('a file shorter than what Mongo says is not padded: the upload goes back', 
   await clearFiles();
 });
 
+test('broken JSON leaves nothing of what was typed in the log', async () => {
+  // The parse error quotes the text around the mistake, and carries the whole body
+  const broken = Buffer.from('{"email":"ana@example.test","password": hunter2-secreto}');
+  for (const route of ['/contact', '/login']) {
+    const headers = { 'content-type': 'application/json' };
+    assert.equal((await call('POST', route, { body: broken, headers })).status, 400);
+  }
+  await wait(200);
+  assert.match(server.log(), /\[POST \/login\] 400 entity\.parse\.failed/);
+  assert.doesNotMatch(server.log(), /hunter2|ana@example/);
+});
+
 const clearFiles = async () => {
   for (const name of await readdir(dir)) await rm(path.join(dir, name), { force: true });
 };

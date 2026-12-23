@@ -151,8 +151,10 @@ const onError: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(400).json({ error: req.originalUrl.startsWith('/admin') ? admin : form });
     return;
   }
-  console.error(`[${req.method} ${req.path}]`, err);
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  // A bad request is never printed whole: the error carries the body, passwords included
+  if (status === 500) console.error(`[${req.method} ${req.path}]`, err);
+  else console.error(`[${req.method} ${req.path}] ${status} ${err.type ?? err.code ?? err.name}`);
   const failed = req.originalUrl.startsWith('/contact') ? 'Failed to send' : 'Internal error';
   res.status(status).json({ error: status === 500 ? failed : 'Bad request' });
 };
