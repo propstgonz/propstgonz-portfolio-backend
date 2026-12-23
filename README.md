@@ -132,7 +132,7 @@ se guarda nunca. Todo se borra al año.
 El lunes a partir de las 08:00 (hora de Madrid) se envía el reporte de la semana anterior, y de
 cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si el correo de una
 semana falla, se siguen enviando las demás y esa se reintenta cada 10 minutos. Las semanas
-perdidas con el servidor apagado se recuperan.
+perdidas con el servidor apagado se recuperan. De las semanas que terminaron antes de la migración\nno se envía ni se guarda nada: el primer reporte llega el lunes siguiente al despliegue.
 
 ## Migración
 

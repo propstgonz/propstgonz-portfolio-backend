@@ -25,7 +25,8 @@ const weekFields = (start: string) => {
 };
 type Bounds = { start: Date; end: Date; id: string; previous: string };
 
-// The weeks that should have a document by now: every one with visits, plus the last one
+// The weeks that should have a document by now: every one with visits, plus the last one.
+// Never one that was over before the migration: it only has what the old web left
 async function dueWeeks(db: Db, now: Date): Promise<Bounds[]> {
   // Due from the following Monday at 08:00. Madrid changes its clocks on Sunday nights, so
   // those are always 8 real hours: go back 8 hours and take the week that is in course then
@@ -38,14 +39,17 @@ async function dueWeeks(db: Db, now: Date): Promise<Bounds[]> {
     ])
     .toArray();
 
-  return collections(db)
-    .visits.aggregate<Bounds>([
+  const { visits, settings } = collections(db);
+  const migration = await settings.findOne({ _id: 'migration' });
+  return visits
+    .aggregate<Bounds>([
       { $match: { at: { $lt: current } } },
       { $project: { _id: 0, start: { $dateTrunc: { date: '$at', ...WEEK } } } },
       { $unionWith: { pipeline: [{ $documents: [{ start: last }] }] } },
       { $group: { _id: '$start' } },
       { $sort: { _id: 1 } },
       { $project: { _id: 0, start: '$_id', ...weekFields('$_id') } },
+      { $match: { end: { $gt: migration?.at ?? new Date(0) } } },
     ])
     .toArray();
 }

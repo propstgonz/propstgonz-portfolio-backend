@@ -8,7 +8,7 @@ import { recordVisit } from '../src/visits.ts';
 import { testDatabase } from './helpers.ts';
 
 const { client, db } = testDatabase('report');
-const { visits, weeks } = collections(db);
+const { visits, weeks, settings } = collections(db);
 process.env.METRICS_REPORT_TO = 'yo@example.test';
 
 let mails: SendMailOptions[];
@@ -68,6 +68,29 @@ test('a week that fails is logged and tried again, without holding back the othe
 
   await sendReports(db, monday, send);
   assert.deepEqual(mails.map((mail) => mail.subject?.slice(-10)), ['2026-12-14', '2026-11-30']);
+});
+
+test('no week over before the migration is sent; the first one is the week in course then', async () => {
+  await add('2026-12-01T10:00:00Z', '203.0.113.7');
+  await add('2026-12-08T10:00:00Z', '203.0.113.7');
+  await add('2026-12-15T10:00:00Z', '203.0.113.7');
+  // As the migration leaves it: its date and the totals of the last report of the old web
+  await settings.insertOne({ _id: 'migration', at: new Date('2026-12-16T10:00:00Z') });
+  await weeks.insertOne({ _id: '2026-12-07', views: 41, visitors: 5 });
+  const sent = () => mails.map((mail) => mail.subject?.slice(-10));
+
+  await sendReports(db, new Date('2026-12-16T10:00:00Z'), send); // just deployed
+  await sendReports(db, new Date('2026-12-21T06:59:00Z'), send);
+  assert.deepEqual(sent(), []);
+  await sendReports(db, new Date('2026-12-21T07:00:00Z'), send);
+  assert.deepEqual(sent(), ['2026-12-14']);
+  assert.match(mails[0].text as string, /Visitas \| 1 \| 41/);
+  assert.equal(await weeks.findOne({ _id: '2026-11-30' }), null);
+
+  // Server off for two Mondays: both weeks are recovered
+  await add('2026-12-22T10:00:00Z', '203.0.113.7');
+  await sendReports(db, new Date('2027-01-04T09:00:00Z'), send);
+  assert.deepEqual(sent(), ['2026-12-14', '2026-12-21', '2026-12-28']);
 });
 
 test('100,000 visits from one IP are grouped without copying the list each time', async () => {
