@@ -16,7 +16,7 @@ npm run check                               # tipos
 npm test                                    # necesita el Mongo de pruebas
 ```
 
-Los tests **borran** la base que usan: por defecto
+Los tests **borran** las bases que usan: por defecto `portfolio_test` y las que empiezan así, en
 `mongodb://prueba:prueba@localhost:27018/portfolio_test?authSource=admin`
 (se cambia con `TEST_DATABASE_URL`, y el nombre tiene que contener `test`).
 

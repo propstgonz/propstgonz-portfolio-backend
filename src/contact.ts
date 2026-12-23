@@ -9,6 +9,7 @@ import type { Db } from 'mongodb';
 import nodemailer from 'nodemailer';
 import { sha256 } from './auth.ts';
 import { collections, type Message } from './db.ts';
+import { rateLimiter } from './limit.ts';
 
 const MAX_FILE_BYTES = 3 * 1024 ** 3;
 const MAX_CHUNK_BYTES = 4 * 1024 ** 2;
@@ -19,34 +20,6 @@ const CLEANUP_MS = 60 * 60 * 1000;
 const MAX_NAME = 100;
 const MAX_EMAIL = 254;
 const MAX_MESSAGE = 5000;
-
-// Sliding window per key, kept in memory: a restart clears it. Also used by the login
-export function rateLimiter(max: number, windowMs: number) {
-  const hits = new Map<string, number[]>();
-
-  function limited(key: string): boolean {
-    const now = Date.now();
-    const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-
-    if (recent.length >= max) {
-      hits.set(key, recent);
-      return true;
-    }
-
-    recent.push(now);
-    hits.set(key, recent);
-
-    if (hits.size > 1000) {
-      for (const [other, times] of hits) {
-        if (times.every((t) => now - t >= windowMs)) hits.delete(other);
-      }
-    }
-
-    return false;
-  }
-
-  return { limited, clear: (key: string) => hits.delete(key) };
-}
 
 // The SMTP server from the environment. Also used by the weekly report
 export const mailer = () =>

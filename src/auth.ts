@@ -1,8 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { Db } from 'mongodb';
-import { rateLimiter } from './contact.ts';
 import { collections } from './db.ts';
+import { rateLimiter } from './limit.ts';
 
 // OWASP Password Storage Cheat Sheet: scrypt N=2^17, r=8, p=1 (128 MB per hash).
 // Stored next to each hash, so they can be raised later without locking anyone out
