@@ -30,6 +30,19 @@ export type Visit = {
 };
 export type Visitor = { _id: string; count: number; firstSeen?: Date; lastSeen: Date }; // _id: IP
 
+// Totals of one week, kept forever, without IPs. _id: its Monday (AAAA-MM-DD, Madrid)
+export type Week = {
+  _id: string;
+  views: number;
+  visitors: number;
+  newVisitors?: number;
+  sessions?: number;
+  bots?: number;
+  lan?: number;
+  pages?: { path: string; views: number }[];
+  sentAt?: Date;
+};
+
 export function createClient(url: string): MongoClient {
   // ignoreUndefined: a post without pubDate is stored without it, not as null
   return new MongoClient(url, { ignoreUndefined: true, serverSelectionTimeoutMS: 5000 });
@@ -45,6 +58,7 @@ export function collections(db: Db) {
     sessions: db.collection<Session>('sessions'),
     visits: db.collection<Visit>('visits'),
     visitors: db.collection<Visitor>('visitors'),
+    weeks: db.collection<Week>('weeks'),
     // Old collection, read only: it is the way back
     blogposts: db.collection<{ url: string }>('blogposts'),
   };

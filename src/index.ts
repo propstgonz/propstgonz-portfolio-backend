@@ -6,6 +6,7 @@ import { contact } from './contact.ts';
 import { collections, createClient, createIndexes, type Project } from './db.ts';
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
+import { scheduleReports } from './report.ts';
 import { Invalid } from './schema.ts';
 import { visit } from './visits.ts';
 
@@ -154,6 +155,7 @@ const server = app.listen(Number(PORT), (err) => {
     process.exit(1);
   }
   console.log(`Listening on port ${PORT}`);
+  scheduleReports(db);
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {

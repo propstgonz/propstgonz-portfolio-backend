@@ -1,0 +1,96 @@
+// Needs the local test Mongo. The mails are collected, not sent.
+import assert from 'node:assert/strict';
+import { after, beforeEach, test } from 'node:test';
+import type { SendMailOptions } from 'nodemailer';
+import { collections, createIndexes } from '../src/db.ts';
+import { sendReports } from '../src/report.ts';
+import { recordVisit } from '../src/visits.ts';
+import { testDatabase } from './helpers.ts';
+
+const { client, db } = testDatabase('report');
+const { visits, weeks } = collections(db);
+process.env.METRICS_REPORT_TO = 'yo@example.test';
+
+let mails: SendMailOptions[];
+const send = async (mail: SendMailOptions) => void mails.push(mail);
+
+beforeEach(async () => {
+  mails = [];
+  await db.dropDatabase();
+  await createIndexes(db);
+});
+
+after(async () => {
+  await db.dropDatabase();
+  await client.close();
+});
+
+// Dates close to today, or the TTL index would drop the visits: the week of 2026-12-14
+const add = (at: string, ip: string, path = '/') =>
+  recordVisit(db, { ip, path, userAgent: 'Mozilla/5.0 Firefox/130', consent: true, session: ip }, new Date(at));
+
+test('Monday 07:59 no, 08:00 yes, only once; full IPs and escaped HTML', async () => {
+  await add('2026-12-15T10:00:00Z', '203.0.113.7', '/<script>alert(1)</script>');
+  await add('2026-12-20T22:30:00Z', '2001:db8:85a3::8a2e:370:7334'); // Sunday 23:30 in Madrid
+  await recordVisit(db, { ip: '198.51.100.1', path: '/', userAgent: 'curl/8' }, new Date('2026-12-16T10:00:00Z'));
+
+  // The week before had nothing: it is sent as soon as it is due, saying so
+  await sendReports(db, new Date('2026-12-21T06:59:00Z'), send);
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].text as string, /NO HA HABIDO VISITAS/);
+  await sendReports(db, new Date('2026-12-21T07:00:00Z'), send);
+  await sendReports(db, new Date('2026-12-21T07:10:00Z'), send);
+  assert.equal(mails.length, 2);
+
+  const { text, html, subject } = mails[1] as Record<string, string>;
+  assert.match(subject, /2026-12-14/);
+  for (const part of [text, html]) {
+    assert.ok(part.includes('203.0.113.7') && part.includes('2001:db8:85a3::8a2e:370:7334') && part.includes('198.51.100.1'));
+  }
+  assert.ok(!html.includes('<script>') && html.includes('&#60;script&#62;'));
+  const week = await weeks.findOne({ _id: '2026-12-14' });
+  assert.deepEqual([week?.views, week?.visitors, week?.newVisitors, week?.sessions, week?.bots], [2, 2, 2, 2, 1]);
+  assert.ok(week?.sentAt && !JSON.stringify(week).includes('203.0.113.7'));
+});
+
+test('a mail that fails is tried again; missed weeks are recovered in order', async () => {
+  await add('2026-12-01T10:00:00Z', '203.0.113.7');
+  await add('2026-12-15T10:00:00Z', '203.0.113.7');
+  const monday = new Date('2026-12-21T09:00:00Z');
+
+  await assert.rejects(sendReports(db, monday, async () => Promise.reject(new Error('SMTP down'))));
+  assert.equal(await weeks.countDocuments(), 0);
+
+  await sendReports(db, monday, send);
+  assert.deepEqual(mails.map((mail) => mail.subject?.slice(-10)), ['2026-11-30', '2026-12-14']);
+});
+
+test('without METRICS_REPORT_TO nothing is sent but the totals are saved', async () => {
+  process.env.METRICS_REPORT_TO = '';
+  await add('2026-12-15T10:00:00Z', '203.0.113.7');
+  await sendReports(db, new Date('2026-12-21T09:00:00Z'), send);
+  process.env.METRICS_REPORT_TO = 'yo@example.test';
+  assert.equal(mails.length, 0);
+  assert.equal((await weeks.findOne())?.views, 1);
+  assert.equal((await weeks.findOne())?.sentAt, undefined);
+});
+
+test('clock changes: weeks start at midnight in Madrid and are due at 08:00 there', async () => {
+  // Spring forward on Sunday 2027-03-28
+  await add('2027-03-28T21:30:00Z', '203.0.113.7'); // Sunday 23:30
+  await add('2027-03-28T22:30:00Z', '203.0.113.8'); // Monday 00:30
+  await sendReports(db, new Date('2027-03-29T05:59:00Z'), send); // Monday 07:59
+  assert.equal(await weeks.findOne({ _id: '2027-03-22' }), null);
+  await sendReports(db, new Date('2027-03-29T06:00:00Z'), send);
+  assert.equal((await weeks.findOne({ _id: '2027-03-22' }))?.views, 1);
+
+  // Fall back on Sunday 2027-10-31
+  await db.dropDatabase();
+  await add('2027-10-31T22:30:00Z', '203.0.113.7'); // Sunday 23:30
+  await add('2027-10-31T23:30:00Z', '203.0.113.8'); // Monday 00:30
+  await sendReports(db, new Date('2027-11-01T06:59:00Z'), send);
+  assert.equal(await weeks.findOne({ _id: '2027-10-25' }), null);
+  await sendReports(db, new Date('2027-11-01T07:00:00Z'), send);
+  assert.equal((await weeks.findOne({ _id: '2027-10-25' }))?.views, 1);
+  assert.equal(await visits.countDocuments(), 2);
+});

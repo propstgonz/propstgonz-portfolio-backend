@@ -95,5 +95,9 @@ test('old metrics.json: imported once, never modified, broken is an error', asyn
   assert.equal((await visitors.findOne({ _id: entry.ip }))?.count, 9);
   assert.deepEqual(await visitors.findOne({ _id: '2001:db8::1' }), { _id: '2001:db8::1', count: 2, lastSeen: new Date(now) });
   assert.equal(await readFile(file, 'utf8'), old);
+  const [week] = await collections(db).weeks.find().toArray();
+  assert.deepEqual([week.views, week.visitors], [30, 4]);
+  const weekAgo = Date.parse(now) - 7 * 24 * 60 * 60 * 1000;
+  assert.ok(Date.parse(week._id) <= weekAgo && weekAgo - Date.parse(week._id) < 8 * 24 * 60 * 60 * 1000);
   await rm(root, { recursive: true, force: true });
 });

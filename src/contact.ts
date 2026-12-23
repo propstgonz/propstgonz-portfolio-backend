@@ -58,6 +58,15 @@ function cleanField(value: FormDataEntryValue | null, max: number, multiline = f
   return trimmed;
 }
 
+// The SMTP server from the environment. Also used by the weekly report
+export const mailer = () =>
+  nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT ?? 587),
+    secure: process.env.SMTP_SECURE === 'true',
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  });
+
 const send: RequestHandler = async (req, res) => {
   try {
     const headers = { 'content-type': req.get('content-type') ?? '' };
@@ -94,16 +103,8 @@ const send: RequestHandler = async (req, res) => {
       }
     }
 
-    const user = process.env.SMTP_USER;
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT ?? 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: { user, pass: process.env.SMTP_PASS },
-    });
-
-    await transporter.sendMail({
-      from: { name, address: user ?? '' },
+    await mailer().sendMail({
+      from: { name, address: process.env.SMTP_USER ?? '' },
       replyTo: email,
       to: process.env.CONTACT_TO,
       subject: `[portfolio] Message from ${name}`,

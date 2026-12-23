@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Db } from 'mongodb';
 import { collections } from './db.ts';
 import { parseFrontmatter, slugFromUrl, writeMarkdownCopy } from './posts.ts';
+import { weekBefore } from './report.ts';
 import { cleanPath } from './visits.ts';
 
 type Seed = {
@@ -169,8 +170,8 @@ async function readMetrics(legacyDir: string): Promise<OldMetrics | undefined> {
   }
 }
 
-async function importMetrics(db: Db, { log, perIp }: OldMetrics): Promise<void> {
-  const { visits, visitors } = collections(db);
+async function importMetrics(db: Db, { log, perIp, previous, lastReportAt }: OldMetrics): Promise<void> {
+  const { visits, visitors, weeks } = collections(db);
 
   const newVisits = log.map(({ timestamp, ip, path: page, referrer, browser, os, session }) => {
     // Same entry, same _id: running this again adds nothing
@@ -192,6 +193,13 @@ async function importMetrics(db: Db, { log, perIp }: OldMetrics): Promise<void> 
   for (const [ip, { count, firstSeen, lastSeen }] of Object.entries(perIp)) {
     const doc = { count, firstSeen: firstSeen ? new Date(firstSeen) : undefined, lastSeen: new Date(lastSeen) };
     await visitors.updateOne({ _id: ip }, { $setOnInsert: doc }, { upsert: true });
+  }
+  // Totals of the last report the old web sent, to compare the first one with
+  if (previous) {
+    const sentAt = new Date(lastReportAt);
+    const { views, visitors: ips } = previous;
+    const _id = await weekBefore(db, sentAt);
+    await weeks.updateOne({ _id }, { $setOnInsert: { views, visitors: ips, sentAt } }, { upsert: true });
   }
   console.log(`Imported ${log.length} visits and ${Object.keys(perIp).length} IPs from the old web`);
 }
