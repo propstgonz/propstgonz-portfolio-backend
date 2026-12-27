@@ -90,10 +90,15 @@ app.get('/content', async (_req, res) => {
   res.json(Object.fromEntries(sections.map(({ _id, value }) => [_id, visible(value)])));
 });
 
-// The list leaves the full documentation out: it is only sent one project at a time
-const card = ({ _id, order, draft, doc, ...fields }: Project) => ({ slug: _id, ...fields, hasDoc: Boolean(doc) });
 // Empty fields are not stored, but the web expects both url and alt
 const withAlt = (image?: { url: string; alt: string }) => image && { url: image.url ?? '', alt: image.alt ?? '' };
+// The list leaves the full documentation out: it is only sent one project at a time
+const card = ({ _id, order, draft, doc, cover, ...fields }: Project) => ({
+  slug: _id,
+  ...fields,
+  cover: withAlt(cover as Parameters<typeof withAlt>[0]),
+  hasDoc: Boolean(doc),
+});
 
 app.get('/projects', async (_req, res) => {
   const list = await projects.find({ draft: { $ne: true } }).sort({ order: 1 }).toArray();

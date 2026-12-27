@@ -44,6 +44,14 @@ test('what is rejected says which field of which item', () => {
   assert.throws(() => validateItem('posts', { slug: 'x', title: 't', body: 'b', pubDate: '2026-02-30' }), /AAAA-MM-DD/);
 });
 
+test('a project takes a cover and a date, both checked', () => {
+  const project = { slug: 'x', name: 'n', tagline: 't', description: 'd', highlights: ['h'], stack: ['s'] };
+  const full = { ...project, date: '2026-02-03', cover: { url: '/c.webp', alt: 'a' } };
+  assert.deepEqual(validateItem('projects', full), full);
+  assert.throws(() => validateItem('projects', { ...full, cover: { url: 'javascript:alert(1)' } }), /«Portada», campo «Imagen»/);
+  assert.throws(() => validateItem('projects', { ...full, date: '2026-02-30' }), /AAAA-MM-DD/);
+});
+
 test('a rig id works in a URL and is not repeated', () => {
   const rig = { id: 'main-pc', name: 'n', os: 'o', role: 'r', color: '#000000', specs: [{ label: 'l', value: 'v' }] };
   for (const id of ['a/b', 'c#', '.', '..', 'a b']) {

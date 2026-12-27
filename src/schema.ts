@@ -37,6 +37,7 @@ export const schema: Record<string, Section> = {
     kind: 'object',
     fields: [
       required('name', 'Nombre'),
+      field('fullName', 'Nombre completo'),
       required('role', 'Rol'),
       required('tagline', 'Lema'),
       required('bio', 'Biografía', 'textarea'),
@@ -89,6 +90,7 @@ export const schema: Record<string, Section> = {
     required('slug', 'Identificador en la URL', 'text', { max: 80, help: 'Letras, números, - y _. No se puede cambiar' }),
     required('name', 'Nombre'),
     required('tagline', 'Lema'),
+    field('date', 'Fecha', 'date'),
     required('description', 'Descripción', 'textarea'),
     required('highlights', 'Puntos destacados', 'strings'),
     required('stack', 'Tecnologías', 'strings'),
@@ -96,6 +98,12 @@ export const schema: Record<string, Section> = {
     field('extraRepo', 'Segundo repositorio', 'url'),
     field('live', 'Web en marcha', 'url'),
     field('image', 'Imagen', 'image'),
+    field('cover', 'Portada', 'object', {
+      fields: [
+        field('url', 'Imagen', 'image', { help: 'Ancha, 1600×686. Se ve arriba en la página del proyecto' }),
+        field('alt', 'Texto alternativo', 'text', { max: 500 }),
+      ],
+    }),
     field('doc', 'Documentación completa', 'markdown'),
     field('draft', 'Borrador', 'checkbox'),
   ]),

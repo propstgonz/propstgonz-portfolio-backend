@@ -148,6 +148,11 @@ test('project documentation and order', async () => {
   assert.equal(list.at(-1).slug, 'p');
   assert.deepEqual([list.at(-1).hasDoc, 'doc' in list.at(-1), list.find((item: { slug: string }) => item.slug === 'perezpladur-com').hasDoc], [true, false, false]);
   assert.equal((await call('GET', '/projects/p')).body.doc, '# Manual');
+  assert.equal('cover' in list.at(-1), false);
+
+  await call('PUT', '/admin/projects/p', { headers, body: { ...project, cover: { url: '/c.webp' } } });
+  const covered = (await call('GET', '/projects')).body.at(-1);
+  assert.deepEqual(covered.cover, { url: '/c.webp', alt: '' });
 
   const slugs = (await call('GET', '/admin/projects', { headers })).body.map((item: { slug: string }) => item.slug).reverse();
   assert.equal((await call('PUT', '/admin/projects-order', { headers, body: { slugs: slugs.slice(1) } })).status, 400);
