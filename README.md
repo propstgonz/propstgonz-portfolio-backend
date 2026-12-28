@@ -159,7 +159,8 @@ Si Google rechaza la clave o el crédito (401, 402, 403) no se le llama en 10 mi
 ha llegado a su límite (429) o está saturado (503), descansa lo que diga Google (si no lo dice: 1
 minuto con 429 y 15 segundos con 503) y mientras trabaja el otro.
 
-Con el plan gratuito, `gemini-helium` solo admite 20 peticiones al día.
+Con el plan gratuito, `gemini-helium` solo admite 20 peticiones al día, y `gemini-3.5-flash-lite`, 500 al día
+y 15 por minuto. Una copia local con la misma clave gasta del mismo cupo.
 
 ### Traducciones
 
