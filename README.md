@@ -147,6 +147,11 @@ documentación no tiene copia: la que hubiera pasa a `papelera/`.
 En el panel, sección `IA`: apagar cada uno, idiomas que se preparan por adelantado, términos que no
 se traducen y notas para el asistente. Sin `GEMINI_API_KEY`, o con uno apagado, su endpoint responde 404.
 
+El recorrido completo (cómo se corta y se cambia la página, límites por visitante, costes, privacidad
+y qué se ve cuando algo falla) está en
+[docs/ARCHITECTURE.md](https://github.com/propstgonz/propstgonz-portfolio/blob/main/docs/ARCHITECTURE.md#translation-and-assistant)
+de la web. Aquí, lo que hace el backend.
+
 Colecciones: `translations` (ver abajo) y `aiUsage` (el uso de cada día). Las conversaciones no se
 guardan ni salen en el log.
 
@@ -194,6 +199,10 @@ en lotes de hasta 40 textos o 6000 caracteres, con tres llamadas a la vez en tod
 Las dos cuentan para el tope diario de `TRANSLATE_DAILY_TOKENS`.
 
 ### Asistente
+
+En cada pregunta lee de la base todo lo publicado (secciones, proyectos con su documentación, posts y
+las notas del panel) y lo manda entero: unos 15.000 tokens. No hay índice ni base vectorial, y un
+cambio en el panel sale en la siguiente respuesta. Los borradores y lo oculto no se mandan.
 
 `/chat` solo responde sobre el portfolio. Quedan fuera las tareas para el visitante (escribir código
 o scripts, deberes, cuentas, traducciones, recetas), aunque la tecnología salga en el portfolio. El
