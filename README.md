@@ -200,13 +200,19 @@ Las dos cuentan para el tope diario de `TRANSLATE_DAILY_TOKENS`.
 
 ### Asistente
 
-En cada pregunta lee de la base todo lo publicado (secciones, proyectos con su documentación, posts y
-las notas del panel) y lo manda entero: unos 15.000 tokens. No hay índice ni base vectorial, y un
-cambio en el panel sale en la siguiente respuesta. Los borradores y lo oculto no se mandan.
+En cada pregunta lee de la base todo lo publicado, así que un cambio en el panel sale en la siguiente
+respuesta. Los borradores y lo oculto no se mandan. Para gastar menos tokens:
+
+- Siempre van las secciones, la ficha de cada proyecto, la cabecera de cada post y las notas del panel:
+  unos 6.800 tokens con las instrucciones (con todo eran 15.000).
+- La documentación de un proyecto o el texto de un post van solo si el visitante está en su página o
+  dice una palabra de su nombre. Si al modelo le falta alguno, lo pide en el campo `open` (hasta tres) y se le
+  pregunta otra vez con ellos, una sola vez.
+- El modelo no razona antes de contestar (`thinking_level: minimal`): esos tokens se pagan y no se ven.
 
 `/chat` solo responde sobre el portfolio. Quedan fuera las tareas para el visitante (escribir código
 o scripts, deberes, cuentas, traducciones, recetas), aunque la tecnología salga en el portfolio. El
-modelo escribe `language` y `basis` antes que `answer` (es el orden de los campos del esquema), así
+modelo escribe `language`, `open` y `basis` antes que `answer` (es el orden de los campos del esquema), así
 que decide antes de redactar. `outside` es la pregunta fuera del portfolio: la respuesta es una
 sola frase que lo dice. Las instrucciones están en `system()` de `src/chat.ts`.
 

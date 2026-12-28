@@ -1,6 +1,7 @@
 // Imitates POST /v1beta/interactions of Gemini, with the events cut at awkward places.
 // By hand: node test/fake-gemini.ts 8787, then GEMINI_URL=http://localhost:8787
 // A text or question with !401, !429, !500, !cut, !error, !broken, !slow or !truncated fails that way.
+// With !open, the assistant asks first for one of the long texts it was not given.
 import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setImmediate as tick, setTimeout as sleep } from 'node:timers/promises';
@@ -65,8 +66,9 @@ export async function startFakeGemini(port = 0) {
 
     // Google sends it both ways: every other answer pretty-printed, its first step with no content
     const pretty = requests.length % 2 === 0;
+    const { open, refs } = body.response_format.schema.properties;
     let text = chat
-      ? JSON.stringify(chatAnswer(asked, body.response_format.schema.properties.refs.items.enum))
+      ? JSON.stringify({ ...(open && { open: asked.includes('!open') ? [open.items.enum[0]] : [] }), ...chatAnswer(asked, refs.items.enum) })
           // Half of it written as \uXXXX escapes, half as raw UTF-8
           .replaceAll('é', '\\u00e9')
       : translation(body, queued);

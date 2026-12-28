@@ -24,7 +24,7 @@ const start = async () => {
   server = await startServer(database, { GEMINI_API_KEY: KEY, GEMINI_URL: fake.url });
   server.server.stdout.on('data', (chunk) => (output += chunk));
   await projects.insertMany([
-    { _id: 'lab', order: -1, draft: false, name: 'Lab', tagline: 't', description: 'Runs on Docker', stack: ['Docker'], doc: '# Manual' },
+    { _id: 'lab', order: -1, draft: false, name: 'My first lab', tagline: 't', description: 'Runs on Docker', stack: ['Docker'], doc: '# Manual\n\n## Install it\n\nRun the thing' },
     { _id: 'secret', order: 99, draft: true, name: 'Secret draft', tagline: 't', description: 'd' },
   ]);
   await posts.insertOne({ _id: 'hidden-post', title: 'Unpublished', body: 'nope', draft: true });
@@ -73,19 +73,46 @@ test('streams the exact text in pieces, with only real refs', async () => {
   assert.deepEqual(res.end, { end: true, basis: 'mixed', refs: ['/projects/lab', '/projects'], truncated: false });
 
   const { body } = fake.requests[0];
-  assert.deepEqual([body.model, body.store, body.generation_config.max_output_tokens], ['gemini-3.5-flash-lite', false, 4096]);
+  assert.deepEqual([body.model, body.store], ['gemini-3.5-flash-lite', false]);
+  assert.deepEqual(body.generation_config, { thinking_level: 'minimal', max_output_tokens: 4096 });
   const { properties } = body.response_format.schema;
-  // The language and whether it is outside the portfolio are decided before writing the answer
-  assert.deepEqual(Object.keys(properties), ['language', 'basis', 'answer', 'refs']);
+  // The language, what it lacks and whether it is outside are decided before writing the answer
+  assert.deepEqual(Object.keys(properties), ['language', 'open', 'basis', 'answer', 'refs']);
   assert.ok(properties.basis.enum.includes('outside'));
   const paths = properties.refs.items.enum;
   for (const path of ['/', '/contact', '/projects/lab', '/projects/lab/docs', '/rigs/main-pc']) assert.ok(paths.includes(path), path);
   assert.ok(!paths.some((path: string) => path.includes('secret') || path.includes('hidden-post')));
   const prompt = body.system_instruction;
-  assert.match(prompt, /## Project: Lab \[\/projects\/lab\]\ntagline: t\ndescription: Runs on Docker\nstack:\n- Docker\ndocumentation \[\/projects\/lab\/docs\]:\n# Manual/);
+  assert.match(prompt, /## Project: My first lab \(path: \/projects\/lab\)\ntagline: t\ndescription: Runs on Docker\nstack:\n- Docker\n\n/);
   assert.doesNotMatch(prompt, /Secret draft|Unpublished|Hidden question/);
   assert.match(prompt, /last message, or Spanish if it is not clear/);
+  assert.match(body.input.at(-1).content.at(-1).text, /in the language of this message/);
   assert.match(prompt, /The visitor is on the page \/projects\/lab\.$/);
+});
+
+test('a long text goes only when the conversation is about it, or when the model asks for it', async () => {
+  const full = /## Full text of My first lab \(path: \/projects\/lab\/docs\)\n# Manual/;
+  const prompt = () => fake.requests.at(-1)!.body.system_instruction as string;
+  const canOpen = () => fake.requests.at(-1)!.body.response_format.schema.properties.open?.items.enum as string[] | undefined;
+
+  await ask('Something else');
+  assert.match(prompt(), /## Full text of My first lab \(path: \/projects\/lab\/docs\): not shown; sections: Install it\n/);
+  assert.doesNotMatch(prompt(), /Run the thing/);
+  assert.ok(canOpen()!.includes('/projects/lab/docs'));
+
+  for (const [question, page] of [['What is this?', '/projects/lab'], ['And this?', '/projects/lab/docs'], ['Tell me about the FIRST one', '/']]) {
+    await ask(question, { page });
+    assert.match(prompt(), full);
+    assert.ok(!canOpen()?.includes('/projects/lab/docs'));
+  }
+
+  fake.requests.length = 0;
+  const res = await ask('!open one');
+  assert.equal(fake.requests.length, 2);
+  assert.match(prompt(), full);
+  assert.equal(canOpen(), undefined); // only once
+  assert.equal(res.text, chatAnswer('!open one', ['/projects/lab']).answer);
+  assert.deepEqual(res.end, { end: true, basis: 'mixed', refs: ['/projects/lab', '/projects'], truncated: false });
 });
 
 test('the page goes in the instructions only if it exists', async () => {

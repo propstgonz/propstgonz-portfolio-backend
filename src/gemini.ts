@@ -86,6 +86,7 @@ export type Options = {
   input: Turn[];
   schema: object;
   maxTokens: number;
+  thinking?: 'minimal' | 'low'; // it is paid as part of the answer
   signal?: AbortSignal;
   language?: string; // counted in the usage, for translations
   swap?: boolean; // better with the model of the other feature
@@ -95,7 +96,7 @@ export type Result = { truncated: boolean; input: number; cached: number; output
 
 // Yields the pieces of text of the answer as they arrive
 export async function* stream(options: Options): AsyncGenerator<string, Result> {
-  const { db, feature, system, input, schema, maxTokens, signal, language, swap } = options;
+  const { db, feature, system, input, schema, maxTokens, thinking = 'low', signal, language, swap } = options;
   const key = apiKey();
   const name = available(feature, swap);
   if (!key || paused() || !name) throw new GeminiError('paused');
@@ -118,7 +119,7 @@ export async function* stream(options: Options): AsyncGenerator<string, Result> 
         store: false, // otherwise Google keeps the conversation
         system_instruction: system,
         input,
-        generation_config: { thinking_level: 'low', max_output_tokens: maxTokens },
+        generation_config: { thinking_level: thinking, max_output_tokens: maxTokens },
         response_format: { type: 'text', mime_type: 'application/json', schema },
       }),
     });
