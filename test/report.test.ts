@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, beforeEach, test } from 'node:test';
 import type { SendMailOptions } from 'nodemailer';
 import { collections, createIndexes } from '../src/db.ts';
-import { sendReports } from '../src/report.ts';
+import { listReports, readReport, sendReports } from '../src/report.ts';
 import { recordVisit } from '../src/visits.ts';
 import { testDatabase } from './helpers.ts';
 
@@ -132,4 +132,30 @@ test('clock changes: weeks start at midnight in Madrid and are due at 08:00 ther
   await sendReports(db, new Date('2027-11-01T07:00:00Z'), send);
   assert.equal((await weeks.findOne({ _id: '2027-10-25' }))?.views, 1);
   assert.equal(await visits.countDocuments(), 2);
+});
+
+test('the panel lists the week in course, the ones not sent and the old totals, and opens the first two', async () => {
+  await settings.insertOne({ _id: 'migration', at: new Date('2026-12-16T10:00:00Z') });
+  await weeks.insertOne({ _id: '2026-12-07', views: 41, visitors: 5 });
+  await add('2026-12-15T10:00:00Z', '203.0.113.7', '/blog');
+  await add('2026-12-20T23:30:00Z', '203.0.113.8'); // Monday 00:30 in Madrid
+  const monday = new Date('2026-12-21T01:00:00Z'); // before 08:00: the mail is not due yet
+  const summary = async () => (await listReports(db, monday)).map((w) => [w.id, w.views, w.detail, Boolean(w.sentAt)]);
+
+  assert.deepEqual(await summary(), [
+    ['2026-12-21', 1, true, false],
+    ['2026-12-14', 1, true, false],
+    ['2026-12-07', 41, false, false],
+  ]);
+  await sendReports(db, new Date('2026-12-21T07:00:00Z'), send);
+  assert.deepEqual((await summary())[1], ['2026-12-14', 1, true, true]);
+
+  const report = await readReport(db, '2026-12-14', monday);
+  assert.match(report!.range, /14 de diciembre/);
+  assert.deepEqual(report!.tables.find((t) => t.title === 'Páginas más vistas')?.rows, [['/blog', 1]]);
+  assert.equal(await readReport(db, '2026-12-07', monday), null);
+  assert.equal(await readReport(db, 'nada', monday), null);
+
+  // A year later its visits are being dropped: only the totals are left
+  assert.equal(await readReport(db, '2026-12-14', new Date('2027-12-20T10:00:00Z')), null);
 });

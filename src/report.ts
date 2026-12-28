@@ -25,17 +25,15 @@ const weekFields = (start: string) => {
 };
 type Bounds = { start: Date; end: Date; id: string; previous: string };
 
-// The weeks that should have a document by now: every one with visits, plus the last one.
+// Every week with visits, plus the last one: up to the one of `date`, or to the one before.
 // Never one that was over before the migration: it only has what the old web left
-async function dueWeeks(db: Db, now: Date): Promise<Bounds[]> {
-  // Due from the following Monday at 08:00. Madrid changes its clocks on Sunday nights, so
-  // those are always 8 real hours: go back 8 hours and take the week that is in course then
-  const shifted = new Date(now.getTime() - 8 * 60 * 60 * 1000);
-  const [{ current, last }] = await db
-    .aggregate<{ current: Date; last: Date }>([
+async function weeksUntil(db: Db, date: Date, included: boolean): Promise<Bounds[]> {
+  const [{ limit, last }] = await db
+    .aggregate<{ limit: Date; last: Date }>([
       { $documents: [{}] },
-      { $project: { current: { $dateTrunc: { date: shifted, ...WEEK } } } },
-      { $project: { current: 1, last: { $dateSubtract: { startDate: '$current', unit: 'week', amount: 1, timezone: TZ } } } },
+      { $project: { start: { $dateTrunc: { date, ...WEEK } } } },
+      { $project: { limit: { $dateAdd: { startDate: '$start', unit: 'week', amount: included ? 1 : 0, timezone: TZ } } } },
+      { $project: { limit: 1, last: { $dateSubtract: { startDate: '$limit', unit: 'week', amount: 1, timezone: TZ } } } },
     ])
     .toArray();
 
@@ -43,7 +41,7 @@ async function dueWeeks(db: Db, now: Date): Promise<Bounds[]> {
   const migration = await settings.findOne({ _id: 'migration' });
   return visits
     .aggregate<Bounds>([
-      { $match: { at: { $lt: current } } },
+      { $match: { at: { $lt: limit } } },
       { $project: { _id: 0, start: { $dateTrunc: { date: '$at', ...WEEK } } } },
       { $unionWith: { pipeline: [{ $documents: [{ start: last }] }] } },
       { $group: { _id: '$start' } },
@@ -53,6 +51,10 @@ async function dueWeeks(db: Db, now: Date): Promise<Bounds[]> {
     ])
     .toArray();
 }
+
+// A week is due from the following Monday at 08:00. Madrid changes its clocks on Sunday nights,
+// so those are always 8 real hours: go back 8 hours and take the weeks before the one of then
+const dueWeeks = (db: Db, now: Date) => weeksUntil(db, new Date(now.getTime() - 8 * 60 * 60 * 1000), false);
 
 // Monday of the week before the one of `date`, as in the weeks collection
 export async function weekBefore(db: Db, date: Date): Promise<string> {
@@ -222,6 +224,33 @@ export async function sendReports(db: Db, now = new Date(), send: (message: Send
       console.error(`[report] week ${bounds.id}`, err);
     }
   }
+}
+
+// For the panel. The weeks that can be shown whole: the one in course and those with all their
+// visits, which are dropped after a year
+async function openWeeks(db: Db, now: Date): Promise<Bounds[]> {
+  const yearAgo = now.getTime() - 365 * 24 * 60 * 60 * 1000;
+  return (await weeksUntil(db, now, true)).filter((week) => week.start.getTime() > yearAgo);
+}
+
+// The totals of every week, newest first, also of those whose mail has not gone out
+export async function listReports(db: Db, now = new Date()) {
+  const open = await openWeeks(db, now);
+  const saved = await collections(db).weeks.find().toArray();
+  const done = new Set(saved.map((week) => week._id));
+  const missing: Week[] = [];
+  for (const bounds of open) if (!done.has(bounds.id)) missing.push((await buildWeek(db, bounds)).week);
+  return [...saved, ...missing]
+    .sort((a, b) => b._id.localeCompare(a._id))
+    .map(({ _id, pages, ...totals }) => ({ id: _id, ...totals, detail: open.some((week) => week.id === _id) }));
+}
+
+// The same report as the mail
+export async function readReport(db: Db, id: string, now = new Date()) {
+  const bounds = (await openWeeks(db, now)).find((week) => week.id === id);
+  if (!bounds) return null;
+  const { range, tables } = await buildWeek(db, bounds);
+  return { range, tables };
 }
 
 export function scheduleReports(db: Db): void {

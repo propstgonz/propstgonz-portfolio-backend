@@ -136,6 +136,8 @@ Los errores salen en español, listos para enseñarlos.
 | `DELETE /admin/projects/:slug`, `DELETE /admin/posts/:slug` | Borra, dejando antes una copia en `papelera/` |
 | `PUT /admin/projects-order` | `{slugs}`: todos los proyectos en su nuevo orden |
 | `GET /admin/ai-usage` | Uso de Gemini de los últimos 30 días: peticiones, errores, tokens e idiomas |
+| `GET /admin/reports` | Totales de cada semana, de la más nueva a la más vieja, con la que está en curso. `detail`: si se puede abrir |
+| `GET /admin/reports/:lunes` | El reporte de esa semana (`AAAA-MM-DD`), igual que el del correo. 404 si ya no están sus visitas |
 | `POST /admin/upload` | La imagen tal cual como cuerpo y su nombre en `x-filename` (con `encodeURIComponent`). Máximo 10 MB; png, jpg, webp, gif, avif o svg (sin código) → `{url}` |
 
 Al guardar un post o un proyecto con documentación se escribe su copia `.md` en `blog/` o
@@ -258,6 +260,9 @@ cada semana se guardan para siempre los totales, sin IP (colección `weeks`). Si
 semana falla, se siguen enviando las demás y esa se reintenta cada 10 minutos. Las semanas
 perdidas con el servidor apagado se recuperan. De las semanas que terminaron antes de la migración
 no se envía ni se guarda nada: el primer reporte llega el lunes siguiente al despliegue.
+
+El panel enseña los mismos reportes sin esperar al correo, también el de la semana en curso. No se
+guardan: se calculan cada vez con las visitas, así que pasado un año solo quedan los totales.
 
 ## Migración
 

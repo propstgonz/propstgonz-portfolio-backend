@@ -5,6 +5,7 @@ import type { Db } from 'mongodb';
 import { aiSettings, collections, type Post, type Project } from './db.ts';
 import { usageReport } from './gemini.ts';
 import { markdownPath, newestFirst, projectMarkdown, toMarkdown, writeMarkdown } from './posts.ts';
+import { listReports, readReport } from './report.ts';
 import { Invalid, schema, validateItem, validateSection } from './schema.ts';
 import { uploadImage } from './upload.ts';
 
@@ -40,6 +41,16 @@ export function adminRouter(db: Db, portfolioDir: string, bucketUrl: string, mes
 
   router.get('/ai-usage', async (_req, res) => {
     res.json(await usageReport(db));
+  });
+
+  router.get('/reports', async (_req, res) => {
+    res.json(await listReports(db));
+  });
+
+  router.get('/reports/:id', async (req, res) => {
+    const report = await readReport(db, req.params.id);
+    if (report) res.json(report);
+    else res.status(404).json({ error: 'De esa semana solo quedan los totales.' });
   });
 
   router.get('/schema', (_req, res) => {
