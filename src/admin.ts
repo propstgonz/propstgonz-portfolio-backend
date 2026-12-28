@@ -2,7 +2,8 @@ import { mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import express, { type Router } from 'express';
 import type { Db } from 'mongodb';
-import { collections, type Post, type Project } from './db.ts';
+import { aiSettings, collections, type Post, type Project } from './db.ts';
+import { usageReport } from './gemini.ts';
 import { markdownPath, newestFirst, projectMarkdown, toMarkdown, writeMarkdown } from './posts.ts';
 import { Invalid, schema, validateItem, validateSection } from './schema.ts';
 import { uploadImage } from './upload.ts';
@@ -37,13 +38,17 @@ export function adminRouter(db: Db, portfolioDir: string, bucketUrl: string, mes
     res.status(204).end();
   });
 
+  router.get('/ai-usage', async (_req, res) => {
+    res.json(await usageReport(db));
+  });
+
   router.get('/schema', (_req, res) => {
     res.json(schema);
   });
 
   router.get('/content', async (_req, res) => {
     const sections = await content.find().toArray();
-    res.json(Object.fromEntries(sections.map(({ _id, value }) => [_id, value])));
+    res.json({ ...Object.fromEntries(sections.map(({ _id, value }) => [_id, value])), ai: await aiSettings(db) });
   });
 
   router.put('/content/:section', async (req, res) => {

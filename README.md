@@ -2,7 +2,8 @@
 
 Backend del portfolio. Es el único que habla con MongoDB: sirve el contenido, los proyectos,
 el blog y el contador, permite editarlos desde el panel, registra las visitas, envía el reporte
-semanal y guarda los mensajes del formulario de contacto. La web lo llama por la red interna de Docker
+semanal, guarda los mensajes del formulario de contacto, traduce la web y responde en el
+asistente (con Gemini). La web lo llama por la red interna de Docker
 con una clave compartida; no se publica ningún puerto.
 
 Express + MongoDB, en TypeScript que Node 24 ejecuta directamente (no hay compilación).
@@ -47,6 +48,10 @@ no puede escribir en alguna de las dos primeras, no arranca y el log dice el `ch
 | `SITE_URL` | Dirección de la web (`https://propstgonz.baronette.es`): enlace del aviso y procedencia interna |
 | `MESSAGES_DIR` | Carpeta de los adjuntos (`/messages`) |
 | `MESSAGES_MAX_GB` | Lo que pueden ocupar todos los adjuntos juntos (30) |
+| `GEMINI_API_KEY` | Traducción y asistente (vacía: apagados). De un proyecto con facturación: para visitantes de la UE, Google solo permite el servicio de pago |
+| `GEMINI_CHAT_MODEL` | Modelo rápido: el asistente, y la traducción si un visitante la está esperando (`gemini-3.5-flash-lite`) |
+| `GEMINI_TRANSLATE_MODEL` | Modelo cuidadoso: lo que se traduce por adelantado (`gemini-helium`) |
+| `CHAT_DAILY_TOKENS`, `TRANSLATE_DAILY_TOKENS` | Tope diario de tokens de entrada más salida (2000000, 1000000) |
 | `PORT` | Puerto (3000) |
 | `PORTFOLIO_DIR` | Carpeta con `bucket/`, `blog/`, `projects/` y `papelera/` (`/portfolio`) |
 | `LEGACY_DIR` | Carpeta del `counter.json` y `metrics.json` antiguos (`/legacy`) |
@@ -68,7 +73,7 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | Método y ruta | Qué hace |
 | --- | --- |
 | `GET /health` | `{ok:true}`, o 503 si Mongo no responde |
-| `GET /content` | `about`, `tags`, `socials`, `rigs`, `tools`, `faq`, `links`, `logs` (sin las entradas `hidden`) |
+| `GET /content` | `about`, `tags`, `socials`, `rigs`, `tools`, `faq`, `links`, `logs` (sin las entradas `hidden`) y `features: {translate, chat, languages}` |
 | `GET /projects` | Proyectos en orden, sin borradores. Sin `doc`, con `hasDoc` |
 | `GET /projects/:slug` | Un proyecto con su documentación (`doc`) |
 | `GET /posts` | Lista de posts publicados, del más nuevo al más viejo |
@@ -79,6 +84,8 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca; 429 si el trozo anterior del mismo mensaje sigue subiendo; 507 si ya no cabe (la subida se borra) |
 | `POST /visits` | `{id?, ip, path, lan, consent, userAgent, referrer, session}` → 204. `id`: un UUID de esa visita |
 | `POST /visits/consent` | `{visit, ip, userAgent, referrer, session}` → 204. Al aceptar el aviso: completa la visita con ese `id`, si es de esa IP, humana, sin completar y de la última hora |
+| `POST /translate` | `{lang, page, segments: {text, lang}[], wait?}` y cabecera `x-client-ip` → `{texts}` (`null`: sin traducción). Sin `wait` solo mira la base; con `wait` pide lo que falte (30 esperas cada 10 min por IP) |
+| `POST /chat` | `{messages, lang, page}` y cabecera `x-client-ip` → NDJSON: trozos `{text}` y al final `{end, basis, refs, truncated}`. 12 preguntas cada 10 min y 60 al día por IP |
 | `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
 
 Los límites por IP cuentan una IPv6 por su red `/64`.
@@ -99,10 +106,32 @@ Los errores salen en español, listos para enseñarlos.
 | `PUT /admin/projects/:slug`, `PUT /admin/posts/:slug` | Guarda (mismo cuerpo). El `slug` no se puede cambiar |
 | `DELETE /admin/projects/:slug`, `DELETE /admin/posts/:slug` | Borra, dejando antes una copia en `papelera/` |
 | `PUT /admin/projects-order` | `{slugs}`: todos los proyectos en su nuevo orden |
+| `GET /admin/ai-usage` | Uso de Gemini de los últimos 30 días: peticiones, errores, tokens e idiomas |
 | `POST /admin/upload` | La imagen tal cual como cuerpo y su nombre en `x-filename` (con `encodeURIComponent`). Máximo 10 MB → `{url}` |
 
 Al guardar un post o un proyecto con documentación se escribe su copia `.md` en `blog/` o
 `projects/`. Si la base guarda pero el fichero falla, responde 200 con `warning`.
+
+## Traducción y asistente
+
+En el panel, sección `IA`: apagar cada uno, idiomas que se preparan por adelantado, términos que no
+se traducen y notas para el asistente.
+
+Colecciones: `translations` (un documento por texto e idioma; los que la web deja de usar caducan a
+los 180 días) y `aiUsage` (el uso de cada día). Las conversaciones no se guardan ni salen en el log.
+Si Google rechaza la clave o el crédito (401, 402, 403) no se le llama en 10 minutos. Si un modelo
+ha llegado a su límite (429) o está saturado (503), descansa lo que diga Google (si no lo dice, 1
+minuto y 15 segundos) y mientras trabaja el otro.
+
+Con el plan gratuito, `gemini-helium` solo admite 20 peticiones al día.
+
+Para probar la clave y los modelos reales (no guarda traducciones, pero el uso sí cuenta):
+
+```sh
+docker exec -it propstgonz-backend node src/gemini-check.ts
+```
+
+Sin clave, `node test/fake-gemini.ts 8787` imita a Google: `GEMINI_URL=http://localhost:8787`.
 
 ## Mensajes de contacto
 

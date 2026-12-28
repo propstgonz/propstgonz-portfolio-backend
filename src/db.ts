@@ -58,6 +58,36 @@ export type Message = {
   activeAt?: Date; // last chunk, to drop abandoned uploads
 };
 
+export type Translation = {
+  _id: string; // <lang>:<sha256 of the text and what decides its translation>
+  lang: string;
+  page: string;
+  source: string;
+  text?: string;
+  status: 'pending' | 'done' | 'failed';
+  attempts: number; // answers that were not valid
+  retryAt?: Date;
+  at: Date;
+  usedAt: Date;
+};
+
+export type Counts = { requests: number; errors: number; input: number; cached: number; output: number };
+// What Gemini was used in one day. _id: AAAA-MM-DD, Madrid
+export type AiUsage = { _id: string; chat?: Counts; translate?: Counts; languages?: Record<string, number> };
+
+// The section "ai" of the panel, or what counts until it is saved
+export async function aiSettings(db: Db) {
+  const saved = await collections(db).content.findOne({ _id: 'ai' });
+  return {
+    translateOff: false,
+    chatOff: false,
+    languages: ['es', 'en'],
+    keep: [] as string[],
+    notes: '',
+    ...(saved?.value as object | undefined),
+  };
+}
+
 export function createClient(url: string): MongoClient {
   // ignoreUndefined: a post without pubDate is stored without it, not as null
   return new MongoClient(url, { ignoreUndefined: true, serverSelectionTimeoutMS: 5000 });
@@ -75,6 +105,8 @@ export function collections(db: Db) {
     visitors: db.collection<Visitor>('visitors'),
     weeks: db.collection<Week>('weeks'),
     messages: db.collection<Message>('messages'),
+    translations: db.collection<Translation>('translations'),
+    aiUsage: db.collection<AiUsage>('aiUsage'),
     // Old collection, read only: it is the way back
     blogposts: db.collection<{ url: string }>('blogposts'),
   };
@@ -82,10 +114,12 @@ export function collections(db: Db) {
 
 // Safe to repeat on every start
 export async function createIndexes(db: Db): Promise<void> {
-  const { sessions, visits, visitors } = collections(db);
+  const { sessions, visits, visitors, translations } = collections(db);
   const year = 365 * 24 * 60 * 60;
   await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   // Visits, and the IPs not seen again, are dropped after a year
   await visits.createIndex({ at: 1 }, { expireAfterSeconds: year });
   await visitors.createIndex({ lastSeen: 1 }, { expireAfterSeconds: year });
+  // Translations of texts no longer on the site go away
+  await translations.createIndex({ usedAt: 1 }, { expireAfterSeconds: 180 * 24 * 60 * 60 });
 }

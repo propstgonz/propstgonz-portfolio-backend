@@ -119,6 +119,20 @@ export const schema: Record<string, Section> = {
     required('body', 'Texto', 'markdown'),
     field('draft', 'Borrador', 'checkbox'),
   ]),
+  // Not part of the site: GET /content leaves it out
+  ai: {
+    label: 'IA',
+    kind: 'object',
+    fields: [
+      field('translateOff', 'Desactivar la traducción automática', 'checkbox'),
+      field('chatOff', 'Desactivar el asistente', 'checkbox'),
+      field('languages', 'Idiomas que se traducen por adelantado', 'strings', { help: 'Códigos: es, en, de, fr, pt-BR…' }),
+      field('keep', 'Términos que no se traducen', 'strings'),
+      field('notes', 'Notas para el asistente', 'textarea', {
+        help: 'Datos que puede contar y no están en la web: certificaciones, experiencia…',
+      }),
+    ],
+  },
 };
 
 // Rejected input, with a message in Spanish for the panel (400)

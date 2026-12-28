@@ -4,12 +4,15 @@ import path from 'node:path';
 import express, { type ErrorRequestHandler } from 'express';
 import { adminRouter } from './admin.ts';
 import { login, requireSession } from './auth.ts';
+import { createChat } from './chat.ts';
 import { createInbox } from './contact.ts';
-import { collections, createClient, createIndexes, type Project } from './db.ts';
+import { aiSettings, collections, createClient, createIndexes, type Project } from './db.ts';
+import { ready } from './gemini.ts';
 import { migrate } from './migrate.ts';
 import { describe, newestFirst } from './posts.ts';
 import { scheduleReports } from './report.ts';
 import { Invalid } from './schema.ts';
+import { createTranslator } from './translate.ts';
 import { completeVisit, visit } from './visits.ts';
 
 const { API_KEY, DATABASE_URL, PORT = '3000' } = process.env;
@@ -86,8 +89,10 @@ function visible(value: unknown): unknown {
 }
 
 app.get('/content', async (_req, res) => {
-  const sections = await content.find().toArray();
-  res.json(Object.fromEntries(sections.map(({ _id, value }) => [_id, visible(value)])));
+  const sections = await content.find({ _id: { $ne: 'ai' } }).toArray();
+  const { translateOff, chatOff, languages } = await aiSettings(db);
+  const features = { translate: ready() && !translateOff, chat: ready() && !chatOff, languages };
+  res.json({ ...Object.fromEntries(sections.map(({ _id, value }) => [_id, visible(value)])), features });
 });
 
 // Empty fields are not stored, but the web expects both url and alt
@@ -151,6 +156,8 @@ app.post('/counter', async (_req, res) => {
   res.json({ count: clicks?.count });
 });
 
+app.post('/translate', express.json({ limit: '1mb' }), createTranslator(db));
+app.post('/chat', express.json({ limit: '256kb' }), createChat(db));
 app.post('/contact', inbox.open);
 app.put('/contact/:id/file', inbox.chunk);
 app.post('/login', express.json(), login(db));
@@ -166,6 +173,11 @@ app.use((_req, res) => {
 const onError: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof Invalid) {
     res.status(400).json({ error: err.message });
+    return;
+  }
+  // A body too large or unreadable
+  if (/^\/(chat|translate)\b/.test(req.originalUrl) && err.status < 500) {
+    res.status(400).json({ error: 'invalid' });
     return;
   }
   if (err.type === 'entity.too.large') {
