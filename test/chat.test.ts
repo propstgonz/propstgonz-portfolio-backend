@@ -74,13 +74,18 @@ test('streams the exact text in pieces, with only real refs', async () => {
 
   const { body } = fake.requests[0];
   assert.deepEqual([body.model, body.store, body.generation_config.max_output_tokens], ['gemini-3.5-flash-lite', false, 4096]);
-  const paths = body.response_format.schema.properties.refs.items.enum;
+  const { properties } = body.response_format.schema;
+  // The language and whether it is outside the portfolio are decided before writing the answer
+  assert.deepEqual(Object.keys(properties), ['language', 'basis', 'answer', 'refs']);
+  assert.ok(properties.basis.enum.includes('outside'));
+  const paths = properties.refs.items.enum;
   for (const path of ['/', '/contact', '/projects/lab', '/projects/lab/docs', '/rigs/main-pc']) assert.ok(paths.includes(path), path);
   assert.ok(!paths.some((path: string) => path.includes('secret') || path.includes('hidden-post')));
   const prompt = body.system_instruction;
   assert.match(prompt, /## Project: Lab \[\/projects\/lab\]\ntagline: t\ndescription: Runs on Docker\nstack:\n- Docker\ndocumentation \[\/projects\/lab\/docs\]:\n# Manual/);
   assert.doesNotMatch(prompt, /Secret draft|Unpublished|Hidden question/);
-  assert.match(prompt, /in Spanish\.\nThe visitor is on the page \/projects\/lab\.$/);
+  assert.match(prompt, /last message, or Spanish if it is not clear/);
+  assert.match(prompt, /The visitor is on the page \/projects\/lab\.$/);
 });
 
 test('the page goes in the instructions only if it exists', async () => {
@@ -202,7 +207,7 @@ test('a refused key pauses everything, and the key is never in an answer or in t
     ['GET', '/admin/content'],
     ['GET', '/admin/schema'],
     ['GET', '/admin/ai-usage'],
-    ['POST', '/translate', { lang: 'de', page: '/', segments: [{ text: 'a', lang: 'en' }], wait: true }],
+    ['POST', '/translate', { lang: 'de', segments: [{ text: 'a', lang: 'en' }], wait: true }],
     ['POST', '/chat', '{broken'],
   ] as const) {
     const res = await server.call(method, route, { headers, body });

@@ -33,7 +33,7 @@ after(async () => {
 
 const translate = (texts: string[], { wait = true, lang = 'de', ip = '203.0.113.1' } = {}) =>
   server.call('POST', '/translate', {
-    body: { lang, page: '/x?y', segments: texts.map((text) => ({ text, lang: 'en' })), wait },
+    body: { lang, segments: texts.map((text) => ({ text, lang: 'en', page: '/x?y' })), wait },
     headers: { 'x-client-ip': ip },
   });
 const sent = () => fake.requests.map((r) => JSON.parse(r.body.input[0].content[0].text).items.map((i: { text: string }) => i.text));
@@ -118,7 +118,7 @@ test('a model over its limit is left alone and the other does its work; with bot
   const other = testDatabase('limits');
   const own = await startServer(other, { GEMINI_API_KEY: 'test-key', GEMINI_URL: fake.url });
   const ask = async (text: string) =>
-    (await own.call('POST', '/translate', { headers: { 'x-client-ip': '203.0.113.9' }, body: { lang: 'de', page: '/x', wait: true, segments: [{ text, lang: 'en' }] } })).body;
+    (await own.call('POST', '/translate', { headers: { 'x-client-ip': '203.0.113.9' }, body: { lang: 'de', wait: true, segments: [{ text, lang: 'en' }] } })).body;
   try {
     fake.next.push('429');
     assert.deepEqual(await ask('first'), { texts: ['[de] FIRST'] });

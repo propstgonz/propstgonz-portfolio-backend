@@ -17,6 +17,12 @@ npm run check                               # tipos
 npm test                                    # necesita el Mongo de pruebas
 ```
 
+Fuera de Docker, `PORTFOLIO_DIR`, `MESSAGES_DIR` y `LEGACY_DIR` tienen que apuntar a carpetas que
+existan (por defecto son `/portfolio`, `/messages` y `/legacy`, las de Docker). `MESSAGES_DIR` y
+`PORTFOLIO_DIR` se comprueban al arrancar: si no se puede escribir en ellas, el backend no arranca.
+En una base vacía, la migración necesita además `bucket/posts` dentro de `PORTFOLIO_DIR` y un
+`counter.json` en `LEGACY_DIR`.
+
 Los tests **borran** las bases que usan: por defecto `portfolio_test` y las que empiezan así, en
 `mongodb://prueba:prueba@localhost:27018/portfolio_test?authSource=admin`
 (se cambia con `TEST_DATABASE_URL`, y el nombre tiene que contener `test`).
@@ -33,7 +39,29 @@ sudo chown -R 1000:1000 /home/propstgonz/portfolio /media/raid/database/portfoli
 ```
 
 `/media/raid/database/portfolio-counter` es la carpeta que ya usa la web antigua. Si el backend
-no puede escribir en alguna de las dos primeras, no arranca y el log dice el `chown` que falta.
+no puede escribir en `/home/propstgonz/portfolio` ni en la carpeta de mensajes, no arranca y el log
+dice el `chown` que falta.
+
+## Despliegue
+
+Se lanza a mano: `git push` a `main` y Build Now en el job `portofolio-backend` de Jenkins. Si también
+cambia la web, primero este y después el suyo. El `Jenkinsfile` hace, en este orden:
+
+1. Comprueba Docker y `docker compose config`. Copia el `.env` de
+   `/var/jenkins_home/envs/propstgonz-portfolio-backend/.env`, fuera del workspace para que
+   sobreviva a los borrados. Si no está ahí, usa el `.env` del workspace si existe; si tampoco,
+   se para.
+2. Guarda la imagen que corre ahora como `propstgonz-backend:rollback`.
+3. `docker compose build --no-cache --pull`, con reintento.
+4. `docker compose up -d --remove-orphans`.
+5. Pide `/health` dentro del contenedor hasta 12 veces, cada 5 segundos. La primera vez el
+   arranque espera a la migración.
+
+Si el despliegue falla o no queda sano, vuelve a la imagen `rollback`. En el primer despliegue de
+un host no hay, y hay que arreglarlo a mano. El pipeline tiene 25 minutos como máximo.
+
+`docker-compose.yml` levanta también `bucket` (nginx), que sirve `bucket/` en
+`bucket.baronette.es` y no deja pasar los `.md`.
 
 ## Variables
 
@@ -51,6 +79,7 @@ no puede escribir en alguna de las dos primeras, no arranca y el log dice el `ch
 | `GEMINI_API_KEY` | Traducción y asistente (vacía: apagados). De un proyecto con facturación: para visitantes de la UE, Google solo permite el servicio de pago |
 | `GEMINI_CHAT_MODEL` | Modelo rápido: el asistente, y la traducción si un visitante la está esperando (`gemini-3.5-flash-lite`) |
 | `GEMINI_TRANSLATE_MODEL` | Modelo cuidadoso: lo que se traduce por adelantado (`gemini-helium`) |
+| `GEMINI_URL` | Solo para pruebas: dirección de `test/fake-gemini.ts` (por defecto, Google) |
 | `CHAT_DAILY_TOKENS`, `TRANSLATE_DAILY_TOKENS` | Tope diario de tokens de entrada más salida (2000000, 1000000) |
 | `PORT` | Puerto (3000) |
 | `PORTFOLIO_DIR` | Carpeta con `bucket/`, `blog/`, `projects/` y `papelera/` (`/portfolio`) |
@@ -80,13 +109,13 @@ Los errores son `{ "error": "..." }`; el detalle sale en el log.
 | `GET /posts/:slug` | Un post con su markdown (distingue mayúsculas) |
 | `GET /counter` | `{count}` |
 | `POST /counter` | Suma 1 y devuelve `{count}` |
-| `POST /contact` | `{name, email, message, file?: {name, size}}` y cabecera `x-client-ip` → 201 `{id, uploadToken?}`. Máximo 3 mensajes cada 10 minutos por IP |
-| `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 409 `{error, received}` si no empieza donde toca; 429 si el trozo anterior del mismo mensaje sigue subiendo; 507 si ya no cabe (la subida se borra) |
+| `POST /contact` | `{name, email, message, file?: {name, size}}` y cabecera `x-client-ip` → 201 `{id, uploadToken?}`. Máximo 3 mensajes cada 10 minutos por IP. Nombre 100 caracteres, correo 254, mensaje 5000 |
+| `PUT /contact/:id/file` | Un trozo del adjunto (cuerpo crudo, máximo 4 MB) con `x-upload-token` y `x-offset` → `{received, done}`. 403 si el token no es el de ese mensaje; 409 `{error, received}` si no empieza donde toca; 429 si el trozo anterior del mismo mensaje sigue subiendo; 507 si ya no cabe (la subida se borra) |
 | `POST /visits` | `{id?, ip, path, lan, consent, userAgent, referrer, session}` → 204. `id`: un UUID de esa visita |
 | `POST /visits/consent` | `{visit, ip, userAgent, referrer, session}` → 204. Al aceptar el aviso: completa la visita con ese `id`, si es de esa IP, humana, sin completar y de la última hora |
-| `POST /translate` | `{lang, page, segments: {text, lang}[], wait?}` y cabecera `x-client-ip` → `{texts}` (`null`: sin traducción). Sin `wait` solo mira la base; con `wait` pide lo que falte (30 esperas cada 10 min por IP) |
-| `POST /chat` | `{messages, lang, page}` y cabecera `x-client-ip` → NDJSON: trozos `{text}` y al final `{end, basis, refs, truncated}`. 12 preguntas cada 10 min y 60 al día por IP |
-| `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. Bloquea 15 min tras 5 fallos |
+| `POST /translate` | `{lang, segments: {text, lang, page}[], wait?}` y cabecera `x-client-ip` → `{texts}`: el texto traducido, `null` si no hay traducción, o el original si ya está en ese idioma. `page` es solo informativo (si falta, `/`). Máximo 400 textos de 8000 caracteres. Sin `wait` solo mira la base; con `wait` pide lo que falte (30 esperas cada 10 min por IP; las de la propia web no cuentan). 404 si está apagado o sin clave, 429 si se pasa un límite, 503 si Google está pausado |
+| `POST /chat` | `{messages, lang, page}` y cabecera `x-client-ip` → NDJSON: trozos `{text}` y al final `{end, basis, refs, truncated}`. `basis` es `portfolio`, `mixed`, `general`, `unknown` u `outside` (fuera del portfolio: la respuesta es una frase). 12 preguntas cada 10 min y 60 al día por IP. Pregunta de 1000 caracteres como máximo, con 12 mensajes de historial. 404 si está apagado o sin clave, 503 `busy` si esa IP ya tiene una respuesta en curso o hay cuatro |
+| `POST /login` | `{user, password}` y cabecera `x-client-ip` → `{token, expiresAt}`. 429 tras 5 intentos en 15 minutos por IP; un acierto borra el contador |
 
 Los límites por IP cuentan una IPv6 por su red `/64`.
 
@@ -99,7 +128,7 @@ Los errores salen en español, listos para enseñarlos.
 | --- | --- |
 | `GET /admin/me`, `POST /admin/logout` | Quién soy; cerrar sesión (204) |
 | `GET /admin/schema` | Campos de cada sección (`src/schema.ts`), para pintar los formularios |
-| `GET /admin/content` | Como `/content`, con lo oculto |
+| `GET /admin/content` | Como `/content`, con lo oculto y la sección `ai` |
 | `PUT /admin/content/:section` | `{value}`: guarda la sección entera (así se crea, borra y ordena) |
 | `GET /admin/projects`, `GET /admin/posts` | Todos, borradores incluidos |
 | `POST /admin/projects`, `POST /admin/posts` | Crea; el cuerpo es el propio proyecto o post, con su `slug`. 409 si ya existe |
@@ -107,23 +136,73 @@ Los errores salen en español, listos para enseñarlos.
 | `DELETE /admin/projects/:slug`, `DELETE /admin/posts/:slug` | Borra, dejando antes una copia en `papelera/` |
 | `PUT /admin/projects-order` | `{slugs}`: todos los proyectos en su nuevo orden |
 | `GET /admin/ai-usage` | Uso de Gemini de los últimos 30 días: peticiones, errores, tokens e idiomas |
-| `POST /admin/upload` | La imagen tal cual como cuerpo y su nombre en `x-filename` (con `encodeURIComponent`). Máximo 10 MB → `{url}` |
+| `POST /admin/upload` | La imagen tal cual como cuerpo y su nombre en `x-filename` (con `encodeURIComponent`). Máximo 10 MB; png, jpg, webp, gif, avif o svg (sin código) → `{url}` |
 
 Al guardar un post o un proyecto con documentación se escribe su copia `.md` en `blog/` o
-`projects/`. Si la base guarda pero el fichero falla, responde 200 con `warning`.
+`projects/`. Si la base guarda pero el fichero falla, responde 200 con `warning`. Un proyecto sin
+documentación no tiene copia: la que hubiera pasa a `papelera/`.
 
 ## Traducción y asistente
 
 En el panel, sección `IA`: apagar cada uno, idiomas que se preparan por adelantado, términos que no
-se traducen y notas para el asistente.
+se traducen y notas para el asistente. Sin `GEMINI_API_KEY`, o con uno apagado, su endpoint responde 404.
 
-Colecciones: `translations` (un documento por texto e idioma; los que la web deja de usar caducan a
-los 180 días) y `aiUsage` (el uso de cada día). Las conversaciones no se guardan ni salen en el log.
+Colecciones: `translations` (ver abajo) y `aiUsage` (el uso de cada día). Las conversaciones no se
+guardan ni salen en el log.
+
 Si Google rechaza la clave o el crédito (401, 402, 403) no se le llama en 10 minutos. Si un modelo
-ha llegado a su límite (429) o está saturado (503), descansa lo que diga Google (si no lo dice, 1
-minuto y 15 segundos) y mientras trabaja el otro.
+ha llegado a su límite (429) o está saturado (503), descansa lo que diga Google (si no lo dice: 1
+minuto con 429 y 15 segundos con 503) y mientras trabaja el otro.
 
 Con el plan gratuito, `gemini-helium` solo admite 20 peticiones al día.
+
+### Traducciones
+
+Se guardan en la base de `DATABASE_URL` (`portfolio-web` en producción), en la colección `translations`, con un documento por texto
+e idioma (no por página ni por visitante). Así, lo que comparten las páginas (menú, cabecera, pie,
+chat) existe una sola vez. Son textos de la web, nunca lo que escriben los visitantes. Entran en
+cualquier `mongodump` de la base; si se pierden, solo cuesta volver a traducirlos.
+
+| Campo | Qué guarda |
+| --- | --- |
+| `_id` | Idioma de destino y SHA-256 de la versión del prompt, el idioma de origen, el texto y los términos que no se traducen |
+| `lang` | Idioma de destino |
+| `page` | Página donde estaba el texto la última vez que se tradujo o se reintentó (lo manda la web; si falta, `/`) |
+| `source` | El texto original |
+| `text` | La traducción (solo con `status: done`) |
+| `status` | `pending`, `done` o `failed` |
+| `attempts` | Intentos fallidos seguidos; vuelve a 0 al traducirse |
+| `retryAt` | Cuándo se vuelve a intentar un `failed`: 10 minutos, y en cada nuevo fallo, cuatro veces más, hasta 24 horas. Si el fallo es de Google, 2 minutos |
+| `at` | Última vez que cambió |
+| `usedAt` | Última vez que se usó; se renueva como mucho una vez al día |
+
+Caducan a los 180 días sin usarse (índice TTL sobre `usedAt`). Consulta de solo lectura, en mongosh:
+
+```js
+db.translations.find({ lang: 'de' }, { source: 1, text: 1, status: 1, page: 1 })
+```
+
+La web pide de una vez los textos de varias páginas, sin repetidos: mientras alguien lee una página
+traducida prepara las que enlaza, y tras cada cambio en el panel, la web entera en los idiomas de la
+sección `IA`. El backend los manda a Gemini
+en lotes de hasta 40 textos o 6000 caracteres, con tres llamadas a la vez en todo el proceso:
+
+- Desde la propia web (`x-client-ip` de loopback, `127.0.0.1` o `::1`): modelo cuidadoso, y no
+  cuenta para el límite de 30 esperas.
+- Desde un visitante (cualquier otra IP): modelo rápido, y sí cuenta para el límite.
+
+Las dos cuentan para el tope diario de `TRANSLATE_DAILY_TOKENS`.
+
+### Asistente
+
+`/chat` solo responde sobre el portfolio. Quedan fuera las tareas para el visitante (escribir código
+o scripts, deberes, cuentas, traducciones, recetas), aunque la tecnología salga en el portfolio. El
+modelo escribe `language` y `basis` antes que `answer` (es el orden de los campos del esquema), así
+que decide antes de redactar. `outside` es la pregunta fuera del portfolio: la respuesta es una
+sola frase que lo dice. Las instrucciones están en `system()` de `src/chat.ts`.
+
+La respuesta a la primera pregunta de una conversación se guarda en memoria 24 horas (100 como
+mucho), para no pagar dos veces la misma; un reinicio las borra.
 
 Para probar la clave y los modelos reales (no guarda traducciones, pero el uso sí cuenta):
 
@@ -170,8 +249,10 @@ Se ejecuta sola al arrancar, antes de aceptar peticiones, y solo una vez
 (deja la marca `migration` en la colección `settings`):
 
 1. Carga `content` y `projects` desde `seed/content.json`.
-2. Importa los `.md` de `bucket/posts`. Quedan publicados los que aparecen en la colección
-   antigua `blogposts`; el resto, como borrador. Los que no tienen título se saltan (salvo los de `blogposts`: ver abajo).
+2. Importa los `.md` de `bucket/posts`. Quedan publicados los que aparecen en la colección antigua
+   `blogposts`; el resto, como borrador. Los que `seed/content.json` marca como borrador
+   (`posts.drafts`) quedan en borrador aunque estén en `blogposts`. Los que no tienen título se
+   saltan (salvo los de `blogposts`: ver abajo).
 3. Copia la imagen que hay que mover (no borra la original) y actualiza el enlace.
 4. Deja una copia `.md` de cada post en `blog/` y de cada proyecto con documentación en `projects/`.
 5. Si existe `metrics.json` (el histórico de visitas de la web antigua), lo importa sin tocar el

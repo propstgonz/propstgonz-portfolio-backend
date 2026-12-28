@@ -33,7 +33,7 @@ export function language(code: unknown): { code: string; name: string } | null {
 
 const system = (to: { code: string; name: string }, keep: string[]) =>
   [
-    `You are a professional translator. You localise the personal portfolio of a systems administration student (DevOps, Big Data, AI) into ${to.name} (${to.code}). You receive JSON with the items of one page, in the order they appear, each with the language it is written in. Return every item translated, with the same id.`,
+    `You are a professional translator. You localise the personal portfolio of a systems administration student (DevOps, Big Data, AI) into ${to.name} (${to.code}). You receive JSON with the items of one or more of its pages, in the order they appear, each with the language it is written in. Return every item translated, with the same id.`,
     '',
     `- Translate the meaning and the intention, not word by word. It must read as if a native speaker who works in IT had written it. Keep the register: informal, first person, dry humour. Swear words exactly as strong as in the original, and none where the original has none: "you'd be in trouble" is "estarías en un lío", never "estarías jodido". Don't soften, embellish, explain, add or leave out anything, not even in titles: no detail that the original doesn't have. Address the reader informally wherever the language makes that difference (tú, du, tu).`,
     `- Use the terms IT people really use in ${to.name}. Keep as they are: names of people, projects, products, technologies, frameworks, companies and certifications (Docker, Kubernetes, Traefik, GitHub…), acronyms, commands, file names, paths, URLs, versions, units and identifiers.`,
@@ -137,7 +137,7 @@ async function slot<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-type Wanted = Item & { key: string; attempts: number };
+type Wanted = Item & { key: string; page: string; attempts: number };
 
 function batches(items: Wanted[]): Wanted[][] {
   const result: Wanted[][] = [];
@@ -171,7 +171,7 @@ export function createTranslator(db: Db): RequestHandler {
 
   // Asks for a batch and stores what arrives. Never rejects: nobody may be waiting for it.
   // With a visitor waiting (fast) the quick model of the chat goes first; in advance, the good one
-  async function run(to: { code: string; name: string }, page: string, batch: Wanted[], keep: string[], fast: boolean) {
+  async function run(to: { code: string; name: string }, batch: Wanted[], keep: string[], fast: boolean) {
     const texts = new Map<string, string>();
     let left = batch;
     try {
@@ -180,7 +180,7 @@ export function createTranslator(db: Db): RequestHandler {
         await translations.updateOne(
           { _id: item.key },
           {
-            $set: { lang: to.code, page, source: item.text, status: 'pending', at, usedAt: at },
+            $set: { lang: to.code, page: item.page, source: item.text, status: 'pending', at, usedAt: at },
             $setOnInsert: { attempts: 0 },
           },
           { upsert: true },
@@ -227,7 +227,7 @@ export function createTranslator(db: Db): RequestHandler {
       res.status(404).json({ error: 'off' });
       return;
     }
-    const { lang, page, segments, wait } = req.body ?? {};
+    const { lang, segments, wait } = req.body ?? {};
     const to = language(lang);
     const valid =
       to &&
@@ -239,15 +239,15 @@ export function createTranslator(db: Db): RequestHandler {
       return;
     }
 
-    // One item per different text that needs translating; keys follows the order of the page
-    const items = new Map<string, Item>();
-    const keys = (segments as { text: string; lang: string }[]).map(({ text, lang }) => {
+    // One item per different text that needs translating; keys follows the order of the request
+    const items = new Map<string, Item & { page: string }>();
+    const keys = (segments as { text: string; lang: string; page?: unknown }[]).map(({ text, lang, page }) => {
       const from = language(lang)?.code ?? lang;
       if (from === to.code || !text.trim()) return null;
       const terms = settings.keep.filter((term) => text.includes(term));
       const hash = createHash('sha256').update(JSON.stringify([VERSION, from, text, terms])).digest('hex');
       const key = `${to.code}:${hash}`;
-      items.set(key, { text, lang: from, terms });
+      items.set(key, { text, lang: from, terms, page: cleanPath(page) });
       return key;
     });
 
@@ -298,7 +298,7 @@ export function createTranslator(db: Db): RequestHandler {
       .map(([key, item]) => ({ ...item, key, attempts: found.get(key)?.attempts ?? 0 }));
     for (const batch of batches(missing)) {
       // Not tied to this request: if the visitor leaves it goes on and is stored
-      const done = slot(() => run(to, cleanPath(page), batch, settings.keep, !own));
+      const done = slot(() => run(to, batch, settings.keep, !own));
       for (const { key } of batch) {
         inflight.set(key, done.then((map) => map.get(key) ?? null).finally(() => inflight.delete(key)));
       }
